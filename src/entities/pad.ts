@@ -1,0 +1,44 @@
+import { BALANCE as B, PAD_DEFINITIONS, padCost, type PadKind, type TurretKind } from '../config/balance';
+
+export class Pad {
+  readonly x: number;
+  readonly y: number;
+  readonly kind: PadKind;
+  readonly label: string;
+  readonly symbol: string;
+  readonly color: string;
+  readonly baseCost: number;
+  readonly unlockStage: number;
+  readonly upgradeBaseCost?: number;
+  recoil = 0;
+  shots = 0;
+  level = 0;
+  paid = 0;
+  depositClock = 0;
+  lockedUntilExit = false;
+  occupied = false;
+  cooldown = 0;
+  angle = -Math.PI / 2;
+  flash = 0;
+  upgradeFx = 0;
+
+  constructor(definition: (typeof PAD_DEFINITIONS)[number]) {
+    this.x = B.worldSize / 2 + definition.x;
+    this.y = B.worldSize / 2 + definition.y;
+    this.kind = definition.kind; this.label = definition.label;
+    this.symbol = definition.symbol; this.color = definition.color; this.baseCost = definition.baseCost;
+    this.unlockStage = definition.unlockStage ?? 0;
+    this.upgradeBaseCost = definition.upgradeBaseCost;
+  }
+  get isTurret(): boolean { return this.kind in B.turret; }
+  get turretKind(): TurretKind { return this.kind as TurretKind; }
+  get limit(): number { return this.kind === 'collector' || this.kind === 'repair' ? B.drone.capacityPerKind : B.economy.maxLevel; }
+  get cost(): number {
+    if (this.kind === 'core' && this.level >= this.limit) return B.core.repairCost;
+    return this.upgradeBaseCost && this.level > 0 ? padCost(this.upgradeBaseCost, this.level - 1) : padCost(this.baseCost, this.level);
+  }
+  reset(): void {
+    this.recoil = this.shots = this.level = this.paid = this.depositClock = this.cooldown = this.flash = this.upgradeFx = 0;
+    this.lockedUntilExit = this.occupied = false; this.angle = -Math.PI / 2;
+  }
+}
