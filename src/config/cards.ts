@@ -7,9 +7,9 @@ export interface CardDefinition {
   maxStacks: number; condition: CardCondition; modifier: keyof RunModifiers; amount: number;
 }
 export const RARITIES = {
-  common: { name: 'COMMON', color: '#bac8bc', weight: 6 },
-  rare: { name: 'RARE', color: '#7bbdff', weight: 3 },
-  epic: { name: 'EPIC', color: '#d3a3ff', weight: 1 },
+  common: { name: 'COMMON', color: '#94a3b8', weight: 6 },
+  rare: { name: 'RARE', color: '#38bdf8', weight: 3 },
+  epic: { name: 'EPIC', color: '#f59e0b', weight: 1 },
 } as const;
 export const CARDS: readonly CardDefinition[] = [
   { id: 'storm', metric: '15% · ϟ ×2', name: '볼트 폭풍', description: '처치 시 15% 확률로 주변 적 2기에게 연쇄 번개', icon: 'ϟ', rarity: 'epic', maxStacks: 1, condition: 'any', modifier: 'stormChance', amount: 0.15 },

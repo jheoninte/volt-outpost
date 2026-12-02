@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Game, CENTER } from '../src/systems/game';
-import { BALANCE as B, evolutionTier, type PadKind } from '../src/config/balance';
+import { BALANCE as B, evolutionTier, enemyHp, turretPower, bossHp, scrapGrade, SCRAP_GRADES, type PadKind } from '../src/config/balance';
 import { ObjectPool } from '../src/core/pool';
 import { CARDS } from '../src/config/cards';
 import { CardDraft } from '../src/systems/cardDraft';
@@ -12,9 +12,32 @@ import { Sfx } from '../src/audio/sfx';
 import { BackgroundCache } from '../src/rendering/background';
 import { FrameMetrics } from '../src/core/frameMetrics';
 import { Music } from '../src/audio/music';
+import { jumpWave, forceDraft, estimatedDps } from '../src/qa/balanceTools';
+import { prepareVisualScene, visualRandom, visualSceneName } from '../src/qa/visualScene';
 
 function seeded(seed = 7) { return () => { seed = (Math.imul(seed, 1664525) + 1013904223) | 0; return (seed >>> 0) / 4294967296; }; }
 function setup(): Game { const g = new Game(seeded(), false); g.player.cooldown = Infinity; return g; }
+test('visual fixtures reproduce real combat and valid rarity drafts with bounded pools', () => {
+  assert.equal(visualSceneName('?qaScene=not-a-scene'), null);
+  for (const name of ['entry', 'combat', 'evolution', 'cards'] as const) {
+    assert.equal(visualSceneName(`?qaScene=${name}`), name);
+    const first = new Game(visualRandom(), false), second = new Game(visualRandom(), false);
+    prepareVisualScene(first, name); prepareVisualScene(second, name);
+    assert.deepEqual(first.enemies.items, second.enemies.items);
+    assert.deepEqual(first.bullets.items, second.bullets.items);
+    assert.deepEqual(first.particles.items, second.particles.items);
+    assert.equal(first.enemies.items.length, B.enemy.capacity);
+    assert.equal(first.trails.items.length, B.polish.trailCapacity);
+    if (name === 'cards') {
+      assert.equal(first.draft.active, true);
+      assert.equal(new Set(first.draft.choices).size, 3);
+      assert.deepEqual(Array.from(first.draft.choices, i => CARDS[i].rarity), ['common', 'rare', 'epic']);
+      const before = first.elapsed; tick(first, 1); assert.equal(first.elapsed, before);
+      assert.equal(first.chooseCard(1), true); assert.equal(first.modifiers.turretRate, 1.2);
+    } else assert.ok(first.enemies.items.some(enemy => enemy.active));
+    if (name === 'evolution') assert.ok(first.pads.some(pad => pad.level === 6));
+  }
+});
 function tick(g: Game, seconds: number): void { for (let i = 0; i < Math.ceil(seconds / B.fixedDt); i++) g.update(B.fixedDt, 0, 0); }
 function buy(g: Game, kind: PadKind): void {
   const pad = g.pads.find(p => p.kind === kind)!;
@@ -184,7 +207,7 @@ test('wave countdown, exact formula counts, spawn backpressure, and boss cadence
     for (let i = 0; i < 10000 && w.phase !== 'draft'; i++) w.update(B.fixedDt, 0, spawn);
     assert.equal(w.phase, 'draft');
     assert.equal(spawned - before, Math.floor(8 + wave * 3.5) + Number(wave % 5 === 0));
-    assert.equal(w.hp, Math.floor(20 * 1.16 ** (wave - 1))); w.next();
+    assert.equal(w.hp, enemyHp(wave)); w.next();
   }
   assert.equal(bosses, 1); assert.equal(w.number, 7);
 });
@@ -236,7 +259,7 @@ test('Tesla evolves from 2 to 4 to 6 chains with 2.5x slowed damage in final tie
     for (const e of targets) e.slow = 10;
     tick(g, B.fixedDt);
     assert.equal(targets.filter(e => e.hp < 1000).length, level === 1 ? 2 : level === 3 ? 4 : 6);
-    const expected = B.turret.tesla.damage * (1 + (level - 1) * B.combat.turretDamagePerLevel) * (level === 6 ? 2.5 : 2);
+    const expected = B.turret.tesla.damage * turretPower(level) * (level === 6 ? 2.5 : 2);
     assert.ok(Math.abs(targets[0].hp - (1000 - expected)) < 1e-9);
   }
 });
@@ -301,35 +324,19 @@ test('waves 3/6 unlock their own side, pad slots and drills; draft time produces
   assert.equal(g.modifiers.scrapGain, 1); assert.ok(g.drills.every(d => d.stored === 0));
 });
 
-test('baseline route meets first-build, card, evolution and first-boss pacing targets', t => {
-  const g = new Game(seeded(22));
-  const p = g.pads[0]; let cards = 0, firstCardAt = 0, firstEvolutionAt = 0, firstBuildAt = 0, firstScrapAt = 0, firstBossAt = 0;
-  // A simple deterministic strategy: circle the core to collect, then return to buy.
-  for (let frame = 0; frame < 60 * 240 && !g.gameOver; frame++) {
-    if (g.draft.active) { if (!cards) firstCardAt = g.elapsed; cards++; g.chooseCard(0); }
-    const angle = frame / 120, targetX = CENTER + Math.cos(angle) * 160, targetY = CENTER + Math.sin(angle) * 160;
-    const purchasing = p.level < 3 && (g.wallet >= p.cost - p.paid || (p.paid > 0 && g.wallet > 0));
-    let x = purchasing ? p.x : targetX, y = purchasing ? p.y : targetY;
-    if (!purchasing) {
-      let closest = Infinity;
-      for (const scrap of g.scraps.items) if (scrap.active && scrap.x >= g.leftBound + 16 && scrap.x <= g.rightBound - 16 && Math.abs(scrap.y - CENTER) <= B.expansion.halfHeight - 16) {
-        const distance = Math.hypot(scrap.x - g.player.x, scrap.y - g.player.y);
-        if (distance < closest) { closest = distance; x = scrap.x; y = scrap.y; }
-      }
-    }
-    const dx = x - g.player.x, dy = y - g.player.y, distance = Math.hypot(dx, dy);
+test('new first-wave pacing allows a first tower and a 25-30s card', t => {
+  const g = new Game(seeded(22)); const p = g.pads[0];
+  let builtAt = 0;
+  for (let frame = 0; frame < 60 * 40 && !g.gameOver; frame++) {
+    const dx = p.x - g.player.x, dy = p.y - g.player.y, distance = Math.hypot(dx, dy);
     const speed = Math.min(1, distance / (B.player.speed * B.fixedDt));
     g.update(B.fixedDt, distance ? dx / distance * speed : 0, distance ? dy / distance * speed : 0);
-    if (p.level >= 3 && !firstEvolutionAt) firstEvolutionAt = g.elapsed;
-    if (p.level >= 1 && !firstBuildAt) firstBuildAt = g.elapsed;
-    if (g.pickupSerial > 0 && !firstScrapAt) firstScrapAt = g.elapsed;
-    if (g.enemies.items.some(e => e.active && e.kind === 'boss')) { firstBossAt = g.elapsed; break; }
+    if (p.level > 0 && !builtAt) builtAt = g.elapsed;
+    if (g.draft.active) break;
   }
-  assert.ok(cards > 0, 'first draft reached'); assert.ok(p.level >= 3, `Tier 2 reached; Lv.${p.level}, wallet ${g.wallet}, elapsed ${g.elapsed}`);
-  assert.ok(firstBuildAt > 0 && firstBuildAt <= 15); assert.ok(firstScrapAt > 0 && firstScrapAt <= 10);
-  assert.ok(firstCardAt >= 45 && firstCardAt <= 60); assert.ok(firstEvolutionAt >= 90 && firstEvolutionAt <= 120);
-  assert.ok(firstBossAt >= 180 && firstBossAt <= 240, `boss at ${firstBossAt}s`); assert.equal(g.gameOver, false);
-  t.diagnostic(`Seed 22, automated route, gameplay clock: build ${firstBuildAt.toFixed(1)}s; scrap ${firstScrapAt.toFixed(1)}s; card ${firstCardAt.toFixed(1)}s; Lv.3 ${firstEvolutionAt.toFixed(1)}s; boss ${firstBossAt.toFixed(1)}s. Not a human playtest.`);
+  assert.ok(builtAt > 0 && builtAt <= 15); assert.equal(g.draft.active, true);
+  assert.ok(g.elapsed >= 25 - 1e-6 && g.elapsed <= 30 + 1e-6, `clear ${g.elapsed}s`);
+  t.diagnostic(`New baseline: first build ${builtAt.toFixed(1)}s; first card ${g.elapsed.toFixed(1)}s. Automated route, not human retention data.`);
 });
 
 function fakeSDK() {
@@ -589,4 +596,78 @@ test('every UI selector exists and reward actions are disabled until SDK initial
   const main = fs.readFileSync('src/main.ts', 'utf8'), html = fs.readFileSync('index.html', 'utf8');
   for (const match of main.matchAll(/querySelector[^\n]*?\('#([^']+)'\)/g)) assert.ok(html.includes(`id="${match[1]}"`), match[1]);
   assert.match(html, /id="take-all" disabled/); assert.match(html, /id="reroll" disabled/);
+});
+
+
+test('HP curve changes from 1.18 to 1.22 after W5; costs and evolution jumps follow the new budget', () => {
+  for (let wave = 1; wave <= 15; wave++) {
+    const expected = Math.floor(20 * 1.18 ** Math.min(wave - 1, 4) * 1.22 ** Math.max(0, wave - 5));
+    assert.equal(enemyHp(wave), expected);
+  }
+  const g = setup();
+  assert.deepEqual(g.pads.slice(0, 5).map(p => p.cost), [15, 15, 25, 25, 40]);
+  g.pads[0].level = 1; assert.equal(g.pads[0].cost, Math.floor(15 * 1.35));
+  assert.ok(Math.abs(turretPower(2) / turretPower(1) - 1.22) < 1e-9);
+  assert.ok(Math.abs(turretPower(3) / turretPower(2) - 1.6) < 1e-9);
+  assert.ok(Math.abs(turretPower(6) / turretPower(5) - 1.6) < 1e-9);
+});
+
+test('W5 reference loadout kills a boss in 20-25s of focused single-target fire', t => {
+  const g = setup(); jumpWave(g, 5, true); g.player.cooldown = 0;
+  assert.ok(g.spawn('boss'));
+  const boss = g.enemies.items.find(e => e.active)!;
+  boss.x = CENTER; boss.y = CENTER - 90; boss.attack = Infinity;
+  let firstDamage = -1;
+  for (let frame = 0; frame < 60 * 30 && boss.active; frame++) {
+    g.update(B.fixedDt, 0, 0);
+    if (boss.hp < boss.maxHp && firstDamage < 0) firstDamage = g.elapsed;
+  }
+  const ttk = g.elapsed - firstDamage;
+  assert.equal(boss.active, false); assert.ok(ttk >= 20 && ttk <= 25, `TTK ${ttk}`);
+  assert.equal(boss.maxHp, bossHp(5));
+  t.diagnostic(`W5 boss HP ${boss.maxHp}; 2x Tier2 Gatling + basic player ideal DPS ${estimatedDps(g).toFixed(1)}; measured first-hit TTK ${ttk.toFixed(2)}s.`);
+});
+
+test('runner/tank debut on waves 3/4 and W10 has at least a minute of target combat time', () => {
+  for (let wave = 1; wave <= 4; wave++) {
+    const w = new WaveDirector(); w.number = wave; w.countdown = 0;
+    const kinds: string[] = [];
+    for (let i = 0; i < 10000 && w.phase !== 'draft'; i++) w.update(B.fixedDt, 0, kind => { kinds.push(kind); return true; });
+    assert.equal(kinds.includes('runner'), wave >= 3); assert.equal(kinds.includes('tank'), wave >= 4);
+  }
+  const w = new WaveDirector(); w.number = 10; assert.ok(w.targetSeconds >= 60);
+});
+
+test('valuable scrap preserves three objects and grants 5x/20x actual value including overflow', () => {
+  assert.equal(scrapGrade(1, 0), 0); assert.equal(scrapGrade(3, 0), 1); assert.equal(scrapGrade(6, 0), 2);
+  assert.equal(scrapGrade(5, 1, true), 1); assert.equal(scrapGrade(10, 1, true), 2);
+  for (const wave of [5, 10]) {
+    const g = setup(); g.wave.number = wave; g.dropScrap(10, 10, 3, true);
+    const drops = g.scraps.items.filter(s => s.active); assert.equal(drops.length, 3);
+    assert.equal(drops[0].value, B.scrap.value * (wave === 5 ? 5 : 20));
+    const expected = drops.reduce((total, drop) => total + drop.value, 0);
+    for (const drop of drops) g.collect(drop, false);
+    assert.equal(g.earned, expected);
+    for (const item of g.scraps.items) item.active = true;
+    const before = g.earned; g.dropScrap(10, 10, 3, true); assert.equal(g.earned - before, expected);
+  }
+  assert.deepEqual(SCRAP_GRADES.map(grade => grade.multiplier), [1, 5, 20]);
+});
+
+test('debug skips do not grant clear rewards; reference jump resets cards; forced draft remains valid', () => {
+  const g = setup(), before = g.wallet;
+  jumpWave(g, 5, true); assert.equal(g.wallet, before); assert.equal(g.wave.number, 5);
+  assert.equal(g.pads.filter(p => p.level === 3 && p.kind === 'gatling').length, 2);
+  assert.ok(g.draft.stacks.every(n => n === 0)); assert.ok(estimatedDps(g) > 0);
+  forceDraft(g); assert.equal(g.wave.phase, 'draft'); assert.equal(g.draft.active, true);
+  assert.equal(new Set(g.draft.choices).size, 3); g.chooseCard(0); assert.equal(g.wave.number, 6);
+  jumpWave(g, 7); assert.equal(g.expansionStage, 2); assert.equal(g.draft.active, false);
+});
+
+test('running across a pad cannot accidentally drain the upgrade budget', () => {
+  const g = setup(), p = g.pads[0]; const before = g.wallet;
+  g.player.x = p.x; g.player.y = p.y;
+  for (let i = 0; i < 6; i++) g.update(B.fixedDt, .2, 0);
+  assert.equal(g.wallet, before); assert.equal(p.paid, 0);
+  tick(g, .15); assert.ok(p.paid > 0);
 });

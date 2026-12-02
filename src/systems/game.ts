@@ -1,4 +1,4 @@
-import { BALANCE as B, PAD_DEFINITIONS, evolutionTier, type EnemyKind } from '../config/balance';
+import { BALANCE as B, PAD_DEFINITIONS, evolutionTier, turretPower, bossHp, SCRAP_GRADES, SCRAP_DROPS, scrapGrade, type EnemyKind } from '../config/balance';
 import { ObjectPool } from '../core/pool';
 import { Pad } from '../entities/pad';
 import { turretRange } from '../entities/turret';
@@ -11,7 +11,7 @@ export class Game {
   readonly enemies = new ObjectPool(B.enemy.capacity, () => ({ active: false, x: 0, y: 0, hp: 0, flash: 0, squash: 0, hitAngle: 0, damageTextClock: 0, knockX: 0, knockY: 0, attack: 0, phase: 0, slow: 0, slowFactor: 1, freeze: 0, hitMark: 0, kind: 'normal' as EnemyKind, maxHp: B.enemy.hp as number, radius: B.enemy.radius as number, speed: B.enemy.speed as number, contactDamage: B.enemy.contactDamage as number }));
   readonly bullets = new ObjectPool(B.bullet.capacity, () => ({ active: false, x: 0, y: 0, previousX: 0, previousY: 0, vx: 0, vy: 0, life: 0, damage: 0, splash: false, critical: false, color: '', pierce: 0, hitMask: new Uint8Array(B.enemy.capacity) }));
   readonly particles = new ObjectPool(B.particle.capacity, () => ({ active: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, maxLife: 1, color: '', size: 0 }));
-  readonly scraps = new ObjectPool(B.scrap.capacity, () => ({ active: false, x: 0, y: 0, vx: 0, vy: 0, age: 0, value: 0, speed: 0, claimedBy: -1, generation: 0 }));
+  readonly scraps = new ObjectPool(B.scrap.capacity, () => ({ active: false, x: 0, y: 0, vx: 0, vy: 0, age: 0, value: 0, grade: 0, speed: 0, claimedBy: -1, generation: 0 }));
   readonly numbers = new ObjectPool(B.fx.numberCapacity, () => ({ active: false, x: 0, y: 0, life: 0, text: '', color: '', pop: 1, damage: false }));
   readonly beams = new ObjectPool(B.fx.beamCapacity, () => ({ active: false, x: 0, y: 0, endX: 0, endY: 0, life: 0, maxLife: 0, color: '', width: 0, pulse: false, radius: 0 }));
   readonly drones = new ObjectPool(B.drone.capacityPerKind * 2, () => ({ active: false, x: CENTER, y: CENTER, repair: false, target: -1, targetGeneration: 0, cargo: 0, pieces: 0, phase: 0 }));
@@ -63,9 +63,12 @@ export class Game {
   fever = 0;
   feverActivations = 0;
   builtCount = 0;
+  purchases = 0;
+  lastPurchaseAt = 0;
   banner = '';
   bannerTime = 0;
   private hitSequence = 0;
+  private moving = false;
   // Inject RNG to reproduce economy/combat failures without a browser.
   constructor(private readonly random: () => number = Math.random, readonly wavesEnabled = true) { this.draft = new CardDraft(random); }
   get modifiers() { return this.draft.modifiers; }
@@ -89,7 +92,7 @@ export class Game {
     this.coreHp = this.coreMax = B.core.hp; this.wallet = B.economy.startingScrap;
     this.earned = this.spent = this.overflowScrap = this.kills = this.elapsed = this.shake = this.weaponLevel = 0;
     this.combo = this.comboTimer = this.fever = this.feverActivations = this.builtCount = this.bannerTime = this.hitSequence = 0;
-    this.banner = ''; this.gameOver = false;
+    this.banner = ''; this.gameOver = false; this.purchases = this.lastPurchaseAt = 0;
     this.expansionStage = this.evolutionSlow = this.evolutionSerial = this.shotSerial = this.teslaSerial = this.pickupSerial = this.pickupPitch = this.waveSerial = this.rewardRemainder = this.deathCount = 0;
     for (const drill of this.drills) drill.stored = 0;
   }
@@ -128,7 +131,7 @@ export class Game {
       e.x = CENTER - 160 + this.wave.spawned * 160; e.y = CENTER + 300;
     }
     const stats = B.enemyTypes[kind];
-    e.kind = kind; e.hp = e.maxHp = (this.wavesEnabled ? this.wave.hp : B.enemy.hp) * stats.hp;
+    e.kind = kind; e.hp = e.maxHp = kind === 'boss' ? bossHp(this.wave.number) : (this.wavesEnabled ? this.wave.hp : B.enemy.hp) * stats.hp;
     e.radius = stats.radius; e.speed = B.enemy.speed * stats.speed; e.contactDamage = B.enemy.contactDamage * stats.damage;
     e.damageTextClock = e.hitAngle = e.flash = e.squash = e.knockX = e.knockY = e.attack = e.slow = e.freeze = e.hitMark = 0; e.slowFactor = 1; e.phase = this.random() * 6.28;
     // A reused enemy slot is a new target for every still-flying piercing bullet.
@@ -181,17 +184,19 @@ export class Game {
     this.waveSerial++; this.draft.rerolls = 0; this.draft.open(this.cardAllowed);
   }
 
-  dropScrap(x: number, y: number, pieces: number = B.scrap.piecesPerEnemy): void {
+  dropScrap(x: number, y: number, pieces: number = B.scrap.piecesPerEnemy, boss = false): void {
     for (let i = 0; i < pieces; i++) {
+      const grade = scrapGrade(this.wave.number, this.wave.number >= SCRAP_DROPS.goldStarts ? this.random() : 1, boss);
+      const value = B.scrap.value * SCRAP_GRADES[grade].multiplier;
       const s = this.scraps.acquire();
       if (!s) {
         // Preserve currency under sustained load even if the visual pool fills up.
-        this.overflowScrap += B.scrap.value; this.grantScrap(B.scrap.value);
+        this.overflowScrap += value; this.grantScrap(value);
         continue;
       }
       const a = this.random() * Math.PI * 2, speed = B.scrap.scatterSpeed * (0.4 + this.random() * 0.6);
       s.x = x; s.y = y; s.vx = Math.cos(a) * speed; s.vy = Math.sin(a) * speed;
-      s.age = s.speed = 0; s.value = B.scrap.value; s.claimedBy = -1; s.generation++;
+      s.age = s.speed = 0; s.value = value; s.grade = grade; s.claimedBy = -1; s.generation++;
     }
   }
 
@@ -204,7 +209,7 @@ export class Game {
       e.damageTextClock = B.polish.damageTextCooldown;
     }
     if (e.hp <= 0) {
-      e.active = false; this.kills++; this.dropScrap(e.x, e.y, B.enemyTypes[e.kind].scrap);
+      e.active = false; this.kills++; this.dropScrap(e.x, e.y, e.kind === 'boss' ? SCRAP_DROPS.bossPieces : B.enemyTypes[e.kind].scrap, e.kind === 'boss');
       this.scorch(e.x, e.y, e.radius + 6);
       if (e.kind === 'boss') {
         this.bossSerial++; this.hitStop = B.polish.bossHitStop; this.shakeFrom(e.x, e.y, 9);
@@ -240,7 +245,16 @@ export class Game {
     if (!s.active) return;
     const credit = this.grantScrap(s.value); s.active = false; s.claimedBy = -1;
     if (byPlayer) {
-      this.text(this.player.x + (this.random() - 0.5) * 30, this.player.y - 30, `+${credit}`);
+      this.text(this.player.x + (this.random() - 0.5) * 30, this.player.y - 30, `+${credit}`, SCRAP_GRADES[s.grade].palette.pickup, s.grade === 2);
+      // Cosmetic sparkles use deterministic angles and existing pooled particles.
+      for (let i = 0; i < 3; i++) {
+        const particle = this.particles.acquire(); if (!particle) break;
+        const angle = this.elapsed * 7 + i * Math.PI * 2 / 3;
+        particle.x = this.player.x; particle.y = this.player.y;
+        particle.vx = Math.cos(angle) * 80; particle.vy = Math.sin(angle) * 80;
+        particle.life = particle.maxLife = .22; particle.size = 2;
+        particle.color = i === 0 ? SCRAP_GRADES[s.grade].palette.core : SCRAP_GRADES[s.grade].palette.trail;
+      }
       this.recordPickup(); this.pickupSerial++; this.pickupPitch = Math.min(12, this.combo);
     }
   }
@@ -258,6 +272,7 @@ export class Game {
   update(dt: number, inputX: number, inputY: number): void {
     if (this.gameOver || this.draft.active) return;
     this.elapsed += dt; this.coreDanger = Math.max(0, this.coreDanger - dt);
+    this.moving = Math.hypot(inputX, inputY) > .15;
     this.scrapBoost = Math.max(0, this.scrapBoost - dt); this.shield = Math.max(0, this.shield - dt);
     this.player.x = Math.max(24, Math.min(B.worldSize - 24, this.player.x + inputX * B.player.speed * this.modifiers.moveSpeed * dt));
     this.player.y = Math.max(24, Math.min(B.worldSize - 24, this.player.y + inputY * B.player.speed * this.modifiers.moveSpeed * dt));
@@ -350,18 +365,27 @@ export class Game {
 
   private updatePads(dt: number): void {
     for (const p of this.pads) {
+      p.depositing = false;
       if (p.unlockStage > this.expansionStage) { p.occupied = false; continue; }
       p.flash = Math.max(0, p.flash - dt); p.upgradeFx = Math.max(0, p.upgradeFx - dt); p.recoil = Math.max(0, p.recoil - dt);
       const distance = Math.hypot(this.player.x - p.x, this.player.y - p.y);
       p.occupied = distance <= B.economy.padRadius;
       if (distance > B.economy.exitRadius) p.lockedUntilExit = false;
       const canRepair = p.kind === 'core' && this.coreHp < this.coreMax;
-      if (!p.occupied || p.lockedUntilExit || (p.level >= p.limit && !canRepair)) { p.depositClock = 0; continue; }
+      if (!p.occupied || this.moving || p.lockedUntilExit || (p.level >= p.limit && !canRepair)) { p.depositClock = 0; continue; }
+      p.depositing = this.wallet > 0;
       p.depositClock += dt;
       while (p.depositClock + 1e-9 >= B.economy.depositInterval) {
         p.depositClock -= B.economy.depositInterval;
         if (this.wallet <= 0) { p.depositClock = 0; break; }
         this.wallet--; this.spent++; p.paid++;
+        // A spent scrap travels into the assembly sockets using the existing FX pool.
+        const paymentFx = this.particles.acquire();
+        if (paymentFx) {
+          paymentFx.x = this.player.x; paymentFx.y = this.player.y - 12;
+          paymentFx.vx = (p.x - paymentFx.x) * 5; paymentFx.vy = (p.y - 20 - paymentFx.y) * 5;
+          paymentFx.life = paymentFx.maxLife = .22; paymentFx.size = 3; paymentFx.color = B.scrap.palette.body;
+        }
         if (p.paid < p.cost) continue;
         const upgrading = p.level < p.limit;
         if (upgrading) p.level++;
@@ -371,6 +395,7 @@ export class Game {
           this.coreHp = Math.min(this.coreMax, this.coreHp + B.core.repairAmount);
         } else if (p.kind === 'weapon') this.weaponLevel = p.level;
         else if (p.kind === 'collector' || p.kind === 'repair') this.hireDrone(p.kind === 'repair', p.x, p.y);
+        this.purchases++; this.lastPurchaseAt = this.elapsed;
         if (p.isTurret && p.level === 1) this.builtCount++;
         this.burst(p.x, p.y, p.color, 30, 220); this.shake = 3;
         if (p.isTurret && (p.level === B.evolution.thresholds[0] || p.level === B.evolution.thresholds[1])) {
@@ -407,15 +432,15 @@ export class Game {
       pad.angle = Math.atan2(target.y - pad.y, target.x - pad.x);
       if (pad.cooldown > 0) continue;
       const critical = this.random() < this.modifiers.turretCrit;
-      const damage = stats.damage * (1 + (pad.level - 1) * B.combat.turretDamagePerLevel) * (critical ? B.combat.criticalMultiplier : 1);
-      pad.cooldown = stats.cooldown / ((1 + (pad.level - 1) * B.combat.turretRatePerLevel) * this.modifiers.turretRate); pad.flash = 0.08;
+      const damage = stats.damage * turretPower(pad.level) * (critical ? B.combat.criticalMultiplier : 1);
+      pad.cooldown = stats.cooldown / this.modifiers.turretRate; pad.flash = 0.08;
       pad.recoil = B.polish.recoilSeconds;
       if (pad.kind === 'gatling') {
         this.shotSerial++;
         const barrels = B.evolution.gatlingBarrels[tier];
         for (let i = 0; i < barrels; i++) {
           pad.shots++;
-          this.shoot(pad.x, pad.y, pad.angle, damage, tier === 2 && pad.shots % B.evolution.explosiveEvery === 0, tier ? '#94ebff' : stats.color, (i - (barrels - 1) / 2) * 5, 0, critical);
+          this.shoot(pad.x, pad.y, pad.angle, damage / barrels, tier === 2 && pad.shots % B.evolution.explosiveEvery === 0, tier ? '#94ebff' : stats.color, (i - (barrels - 1) / 2) * 5, 0, critical);
         }
       } else if (pad.kind === 'cryo') {
         this.beam(pad.x, pad.y, pad.x, pad.y, stats.color, 3, true, range);
@@ -518,7 +543,7 @@ export class Game {
       drill.stored = Math.min(B.expansion.drillCapacity, drill.stored + B.expansion.drillPerSecond * dt);
       if (drill.stored >= 1 && Math.hypot(this.player.x - drill.x, this.player.y - drill.y) <= B.expansion.drillCollectRadius) {
         const amount = Math.floor(drill.stored); drill.stored -= amount;
-        const credit = this.grantScrap(amount); this.text(drill.x, drill.y - 25, `+${credit}`, '#95e8ce'); this.pickupSerial++;
+        const credit = this.grantScrap(amount); this.text(drill.x, drill.y - 25, `+${credit}`, B.scrap.palette.pickup); this.pickupSerial++;
       }
     }
   }
@@ -609,7 +634,7 @@ export class Game {
             drone.cargo += s.value; drone.pieces++; s.active = false; s.claimedBy = -1; drone.target = -1;
           }
         } else if (drone.cargo > 0 && Math.hypot(drone.x - CENTER, drone.y - CENTER) <= B.drone.homeRadius) {
-          const credit = this.grantScrap(drone.cargo); this.text(drone.x, drone.y - 15, `+${credit}`, '#88e6c4');
+          const credit = this.grantScrap(drone.cargo); this.text(drone.x, drone.y - 15, `+${credit}`, B.scrap.palette.pickup);
           drone.cargo = drone.pieces = 0;
         }
       }

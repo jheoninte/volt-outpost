@@ -1,6 +1,8 @@
 node_modules/
 dist/
 dist-poki/
+dist-pages/
 release/
 *.log
 .qa/
+.visual-qa/

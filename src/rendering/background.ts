@@ -37,9 +37,9 @@ export class BackgroundCache {
     ctx.strokeStyle = '#1D2432'; ctx.lineWidth = 1; ctx.beginPath();
     for (let p = 0; p <= B.worldSize; p += 40) { ctx.moveTo(p + .5, 0); ctx.lineTo(p + .5, B.worldSize); ctx.moveTo(0, p + .5); ctx.lineTo(B.worldSize, p + .5); }
     ctx.stroke();
-    ctx.fillStyle = '#1a2230'; ctx.fillRect(center - 350, center - 330, 700, 670);
-    ctx.strokeStyle = '#344258'; ctx.lineWidth = 2; ctx.strokeRect(center - 350, center - 330, 700, 670);
-    ctx.strokeStyle = '#222e40'; ctx.lineWidth = 1;
+    ctx.fillStyle = '#1c272d'; ctx.fillRect(center - 350, center - 330, 700, 670);
+    ctx.strokeStyle = '#3d494a'; ctx.lineWidth = 2; ctx.strokeRect(center - 350, center - 330, 700, 670);
+    ctx.strokeStyle = '#242f35'; ctx.lineWidth = 1;
     for (let i = -300; i <= 300; i += 100) { ctx.beginPath(); ctx.moveTo(center + i, center - 328); ctx.lineTo(center + i, center + 338); ctx.stroke(); }
     const halfW = B.expansion.initialHalfWidth, halfH = B.expansion.halfHeight;
     warningStrip(ctx, center - halfW, center - halfH, halfW * 2, 9);
@@ -47,11 +47,11 @@ export class BackgroundCache {
     warningStrip(ctx, center - halfW, center - halfH, 9, halfH * 2);
     warningStrip(ctx, center + halfW - 9, center - halfH, 9, halfH * 2);
     warningStrip(ctx, 5, 5, B.worldSize - 10, 8); warningStrip(ctx, 5, B.worldSize - 13, B.worldSize - 10, 8);
-    ctx.strokeStyle = '#233c4e'; ctx.lineWidth = 8;
+    ctx.strokeStyle = '#142128'; ctx.lineWidth = 8;
     for (const pad of PAD_DEFINITIONS) {
       ctx.beginPath(); ctx.moveTo(center, center); ctx.lineTo(center + pad.x, center); ctx.lineTo(center + pad.x, center + pad.y); ctx.stroke();
     }
-    ctx.strokeStyle = '#3a687b'; ctx.lineWidth = 1;
+    ctx.strokeStyle = '#3c555a'; ctx.lineWidth = 1;
     for (const pad of PAD_DEFINITIONS) {
       ctx.beginPath(); ctx.moveTo(center, center); ctx.lineTo(center + pad.x, center); ctx.lineTo(center + pad.x, center + pad.y); ctx.stroke();
     }
@@ -65,8 +65,22 @@ export class BackgroundCache {
       ctx.moveTo(center + Math.cos(a) * 94, center + Math.sin(a) * 94);
       ctx.lineTo(center + Math.cos(a) * 137, center + Math.sin(a) * 137); ctx.stroke();
     }
-    ctx.fillStyle = '#576b7f'; ctx.font = '10px Consolas, monospace'; ctx.textAlign = 'center';
-    ctx.fillText('V O L T   /   O U T P O S T', center, center + 210);
+    // Maintenance hatches, cooling grates, worn paint and cable runs stay in this cache.
+    for(let side=-1;side<=1;side+=2) for(let row=0;row<3;row++) {
+      const x=center+side*302-20,y=center-245+row*225;
+      ctx.fillStyle='#0c171d';ctx.fillRect(x+3,y+5,42,64);
+      ctx.fillStyle='#405052';ctx.fillRect(x,y,42,62);
+      ctx.fillStyle='#1a2a31';ctx.fillRect(x+4,y+5,34,51);
+      for(let slot=0;slot<7;slot++){ctx.fillStyle='#0c181f';ctx.fillRect(x+7,y+8+slot*7,28,4);ctx.fillStyle='#526263';ctx.fillRect(x+7,y+8+slot*7,28,1);}
+      ctx.fillStyle='#a88e55';ctx.fillRect(x+5,y+57,13,2);
+    }
+    for(let i=0;i<48;i++) {
+      const x=center-330+(i*137)%650,y=center-315+(i*233)%630;
+      ctx.fillStyle=i%3?'#85938912':'#060d152c';ctx.fillRect(x,y,4+i%7,1);
+    }
+    ctx.strokeStyle='#63757535';ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(center-290,center+325);ctx.lineTo(center-290,center+287);ctx.lineTo(center-195,center+287);ctx.stroke();
+    ctx.fillStyle='#9a95664d';ctx.font='bold 30px Impact,sans-serif';ctx.textAlign='left';ctx.fillText('07',center+265,center+315);
   }
   draw(ctx: CanvasRenderingContext2D): void { ctx.drawImage(this.image, 0, 0); }
 }
@@ -77,7 +91,7 @@ export class GlowAtlas {
   constructor() {
     this.image = surface(256, 64);
     const ctx = this.image.getContext('2d') as Paint;
-    const colors = ['#b8ff6e', '#86e9ff', '#b49dff', '#ffb35c'];
+    const colors = [B.scrap.palette.glow, '#86e9ff', '#b49dff', '#ffb35c'];
     for (let i = 0; i < colors.length; i++) {
       const x = i * 64 + 32, gradient = ctx.createRadialGradient(x, 32, 0, x, 32, 32);
       gradient.addColorStop(0, colors[i] + '80'); gradient.addColorStop(.25, colors[i] + '30'); gradient.addColorStop(1, colors[i] + '00');

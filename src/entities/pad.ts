@@ -17,6 +17,7 @@ export class Pad {
   depositClock = 0;
   lockedUntilExit = false;
   occupied = false;
+  depositing = false;
   cooldown = 0;
   angle = -Math.PI / 2;
   flash = 0;
@@ -39,6 +40,6 @@ export class Pad {
   }
   reset(): void {
     this.recoil = this.shots = this.level = this.paid = this.depositClock = this.cooldown = this.flash = this.upgradeFx = 0;
-    this.lockedUntilExit = this.occupied = false; this.angle = -Math.PI / 2;
+    this.lockedUntilExit = this.occupied = this.depositing = false; this.angle = -Math.PI / 2;
   }
 }

@@ -8,6 +8,9 @@ import { Sfx } from './audio/sfx';
 import { PokiClient, loadPokiSDK, type AdResult } from './sdk/poki';
 import { FrameMetrics } from './core/frameMetrics';
 import { JuiceStress } from './qa/juiceStress';
+import { BalanceDebug } from './qa/balanceDebug';
+import { visualSceneName, visualRandom, prepareVisualScene } from './qa/visualScene';
+import { workshopArt } from './rendering/workshopArt';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 const ctx = canvas.getContext('2d', { alpha: false })!;
@@ -28,7 +31,9 @@ const overlayTitle = document.querySelector<HTMLElement>('#overlay-title')!;
 const overlayDescription = document.querySelector<HTMLElement>('#overlay-description')!;
 const overlayLabel = document.querySelector<HTMLElement>('#overlay-label')!;
 const stressMode = import.meta.env.DEV && new URLSearchParams(window.location.search).get('qa') === 'juice';
-const game = new Game(Math.random, !stressMode);
+const qaScene = import.meta.env.DEV ? visualSceneName(window.location.search) : null;
+const game = new Game(qaScene ? visualRandom() : Math.random, !stressMode && !qaScene);
+if (import.meta.env.DEV && qaScene) prepareVisualScene(game, qaScene);
 const stress = stressMode ? new JuiceStress(game) : null;
 const metrics = import.meta.env.DEV ? new FrameMetrics() : null;
 const sfx = new Sfx((state, track, cutoff) => {
@@ -49,6 +54,11 @@ const waveText = document.querySelector<HTMLElement>('#wave')!;
 const waveDetail = document.querySelector<HTMLElement>('#wave-detail')!;
 const muteButton = document.querySelector<HTMLButtonElement>('#mute')!;
 const takeAll = document.querySelector<HTMLButtonElement>('#take-all')!;
+const buildContext = document.querySelector<HTMLElement>('#build-context')!;
+const buildName = document.querySelector<HTMLElement>('#build-name')!;
+const buildCost = document.querySelector<HTMLElement>('#build-cost')!;
+const buildAction = document.querySelector<HTMLElement>('#build-action')!;
+const buildFill = document.querySelector<HTMLElement>('#build-fill')!;
 let muted = false, draftRevision = -1, draftWasOpen = false;
 let shots = 0, pickups = 0, teslas = 0, evolutions = 0, waves = 0;
 const cardButtons: HTMLButtonElement[] = [];
@@ -103,6 +113,7 @@ scrapBoostButton.addEventListener('click', () => { void reward('scrap'); });
 shieldButton.addEventListener('click', () => { void reward('shield'); });
 function refreshDraft(): void {
   const open = game.draft.active;
+  document.body.classList.toggle('draft-open', open);
   draftModal.hidden = !open; draftModal.inert = paused || adBlocked;
   if (open && game.draft.revision !== draftRevision) {
     draftRevision = game.draft.revision;
@@ -111,7 +122,8 @@ function refreshDraft(): void {
     for (let i = 0; i < 3; i++) {
       const card = CARDS[game.draft.choices[i]], rarity = RARITIES[card.rarity], button = cardButtons[i];
       button.className = `perk-card ${card.rarity}`;
-      button.innerHTML = `<span class="card-rarity">${rarity.name}<small>${i + 1}</small></span><span class="card-icon">${card.icon}</span><strong>${card.name}</strong><span class="card-metric">${card.metric}</span><span class="card-description">${card.description}</span><span class="card-pick">SELECT →</span>`;
+      const metric = card.id === 'storm' ? '15% CHAIN ×2' : card.id === 'shatter' ? 'KO → ICE BLAST' : card.metric;
+      button.innerHTML = `<span class="card-rarity">${rarity.name}<small>${i + 1}</small></span><img class="card-art" src="${workshopArt().card(card.id)}" alt="" draggable="false"><strong>${card.name}</strong><span class="card-metric">${metric}</span><span class="card-description">${card.description}</span><span class="card-pick">장착하기 <b>＋</b></span>`;
       button.setAttribute('aria-label', `${i + 1}. ${card.name}. ${card.description}`);
     }
   }
@@ -147,6 +159,15 @@ let paused = false, hudTimer = 0, accumulator = 0, previousTime = 0;
 const input = new Input(canvas, () => setPaused(!paused));
 const view = createRenderer(canvas, ctx, game, input);
 window.addEventListener('resize', view.resize); view.resize();
+const debug = import.meta.env.DEV ? new BalanceDebug(game, () => !adBlocked && !initializing, resume => {
+  input.clear(); accumulator = 0; previousTime = performance.now();
+  if (resume) {
+    overlayTitle.textContent = '잠시 정지'; overlayLabel.textContent = 'SYSTEM STANDBY';
+    overlayDescription.textContent = '준비되면 전투를 계속하세요.'; resumeButton.textContent = '전투 계속하기 →';
+    view.resetCamera(); setPaused(false);
+  }
+  refreshDraft(); updateHud();
+}, () => metrics?.fps ?? 0) : null;
 
 function setPaused(value: boolean): void {
   if (adBlocked && !value) return;
@@ -174,9 +195,25 @@ window.addEventListener('blur', () => { if (!game.gameOver) setPaused(true); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && !game.gameOver) setPaused(true); });
 
 function updateHud(): void {
+  document.body.classList.toggle('has-build', game.builtCount > 0);
+  let focusPad = game.builtCount === 0 ? game.pads[0] : undefined;
+  let nearest = 95;
+  if (!focusPad) for (const pad of game.pads) {
+    if (pad.unlockStage > game.expansionStage) continue;
+    const distance = Math.hypot(pad.x - game.player.x, pad.y - game.player.y);
+    if (distance < nearest) { focusPad = pad; nearest = distance; }
+  }
+  buildContext.hidden = !focusPad;
+  if (focusPad) {
+    const maxed = focusPad.level >= focusPad.limit && !(focusPad.kind === 'core' && game.coreHp < game.coreMax);
+    buildName.textContent = `${focusPad.label} · Lv.${focusPad.level}`;
+    buildCost.textContent = maxed ? 'MAX' : `◇ ${focusPad.paid}/${focusPad.cost}`;
+    buildAction.textContent = maxed ? '최종 단계 완성' : focusPad.lockedUntilExit ? '발판에서 나갔다 다시 들어오세요' : focusPad.depositing ? '스크랩으로 조립 중' : '발판에 멈춰서 조립';
+    buildFill.style.width = `${maxed ? 100 : focusPad.paid / focusPad.cost * 100}%`;
+  }
   const percent = Math.max(0, Math.ceil(game.coreHp / game.coreMax * 100));
   healthText.textContent = `${percent}%`; healthFill.style.width = `${percent}%`;
-  healthFill.style.background = percent < 30 ? '#fa8064' : '#d5fc73';
+  healthFill.style.background = percent < 30 ? '#e28b62' : '#8fc7ad';
   killsText.textContent = String(game.kills).padStart(3, '0');
   timeText.textContent = `${String(Math.floor(game.elapsed / 60)).padStart(2, '0')}:${String(Math.floor(game.elapsed % 60)).padStart(2, '0')}`;
   walletText.textContent = String(game.wallet);
@@ -195,7 +232,7 @@ function updateHud(): void {
   comboFill.style.width = `${game.fever > 0 ? game.fever / B.fever.duration * 100 : game.combo / B.fever.comboCount * 100}%`;
   document.body.classList.toggle('fever', game.fever > 0);
   toast.textContent = game.banner; toast.hidden = game.bannerTime <= 0 || paused;
-  objective.textContent = game.builtCount === 0 ? '점선 발판 위에서 첫 포탑을 건설하세요.' : '스크랩을 모아 포탑을 진화시키고 드론을 고용하세요.';
+  objective.textContent = game.builtCount === 0 ? '점선 발판에서 멈추면 자동 건설' : '스크랩을 모아 포탑을 진화시키고 드론을 고용하세요.';
   updateAdButtons();
 }
 
@@ -203,7 +240,7 @@ function frame(now: number): void {
   const frameStarted = metrics ? performance.now() : 0;
   const actualDelta = Math.max(0, (now - previousTime) / 1000);
   const delta = Math.min(B.maxFrameDt, actualDelta); previousTime = now;
-  if (!initializing && !adBlocked && !paused && !game.draft.active) {
+  if (!initializing && !adBlocked && !paused && !game.draft.active && !qaScene) {
     const stopped = game.hitStop > 0;
     game.hitStop = Math.max(0, game.hitStop - delta);
     const timeScale = game.evolutionSlow > 0 ? B.evolution.timeScale : 1;
@@ -216,6 +253,10 @@ function frame(now: number): void {
       if (game.gameOver) {
         overlayTitle.textContent = '전력 공급 중단'; overlayLabel.textContent = 'CORE OFFLINE';
         overlayDescription.textContent = `${game.kills}기 격파 · ${Math.floor(game.elapsed)}초 방어 · 스크랩 ${game.earned} 수집`;
+        for (const enemy of game.enemies.items) if (enemy.active && enemy.kind === 'boss') {
+          overlayDescription.textContent += ` · WAVE ${game.wave.number} 보스 HP ${Math.ceil(enemy.hp / enemy.maxHp * 100)}% 남음`;
+          break;
+        }
         resumeButton.textContent = '다시 출격하기 →'; setPaused(true); updateHud(); void sdk.commercial(); break;
       }
       if (game.hitStop > 0) { accumulator = 0; break; }
@@ -231,7 +272,11 @@ function frame(now: number): void {
   }
   syncActivity();
   sfx.music(!paused && !adBlocked && !initializing && !game.gameOver, game.wave.isBoss && game.wave.phase === 'combat', game.draft.active);
-  view.render(paused);
+  debug?.update(delta);
+  view.render(paused, qaScene || adBlocked || initializing ? 0 : delta);
+  if (import.meta.env.DEV && qaScene && !initializing && canvas.dataset.qaReady !== qaScene) {
+    refreshDraft(); canvas.dataset.qaReady = qaScene;
+  }
   if (metrics) {
     if (!initializing && !adBlocked && !paused && !game.draft.active && !game.gameOver && actualDelta > 0 && actualDelta < .1) {
       if (metrics.record(performance.now() - frameStarted, actualDelta * 1000)) {

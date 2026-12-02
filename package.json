@@ -7,11 +7,16 @@
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
     "build:poki": "tsc --noEmit && vite build --mode poki --outDir dist-poki",
+    "build:pages": "tsc --noEmit && vite build --base=/volt-outpost/ --outDir dist-pages",
     "test": "node scripts/test.mjs",
     "qa:soak": "npm test && node --expose-gc scripts/soak.mjs",
+    "qa:balance": "npm test && node scripts/balance-report.mjs",
+    "qa:visual": "node scripts/capture-visuals.mjs",
+    "qa:visual:install": "node scripts/capture-visuals.mjs --install",
     "preview": "vite preview --host 127.0.0.1"
   },
   "devDependencies": {
+    "playwright": "^1.65.2",
     "typescript": "~5.8.3",
     "vite": "^6.1.0"
   }

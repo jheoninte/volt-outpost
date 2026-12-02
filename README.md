@@ -2,15 +2,22 @@
 
 Poki를 목표로 개발하는 Vite + TypeScript + Canvas 기지 방어 타이쿤/로그라이트. 이동·자동사격 → 스크랩 수집 → 발판 건설/강화 → 포탑 진화 → 웨이브 후 카드 선택으로 이어집니다.
 
+**공개 플레이:** [jheoninte.github.io/volt-outpost](https://jheoninte.github.io/volt-outpost/)
+
+휴대폰에서는 화면을 드래그해 이동합니다. 음악은 첫 터치 후 재생됩니다. 공개 플레이용 빌드는 개발 치트·모의 광고를 포함하지 않으며 실제 광고는 비활성화되어 있습니다.
+
 ## 실행과 빌드
 
 ```sh
 npm install
 npm run dev          # http://127.0.0.1:5173/ · 명시적 DEV MOCK 광고
-npm test             # 자동 검사 48개
+npm test             # 자동 검사 55개
+npm run qa:visual    # 개발 서버의 데스크톱/모바일 9종 결정적 캡처
+npm run qa:balance   # 광고·치트 없는 10웨이브 자동 구매 경로 측정
 npm run qa:soak      # 자동 검사 + 합성 15웨이브 완주/풀/메모리 검사
 npm run build        # dist/ · 외부 SDK 없이 광고 비활성
 npm run build:poki   # dist-poki/ · Poki SDK 로더 포함, 실제 호스트 검사 필요
+npm run build:pages  # dist-pages/ · GitHub Pages 경로, 일반 공개 플레이용
 ```
 
 현재 두 빌드 모두 제공 음악 포함 압축 전 약 2.89MB입니다. 준비된 `release/VOLT-OUTPOST-poki.zip`은 Inspector 검토용 로컬 패키지이며 업로드/심사 통과를 의미하지 않습니다. BGM 두 곡은 패키지의 로컬 AAC 파일이며, 효과음은 절차적으로 생성합니다. 원격 에셋·폰트·음악 호스팅 의존성은 없습니다. Poki 빌드는 공식 SDK를 외부에서 로드합니다.
@@ -18,7 +25,7 @@ npm run build:poki   # dist-poki/ · Poki SDK 로더 포함, 실제 호스트 �
 ## 플레이
 
 - WASD/방향키 또는 마우스·터치 드래그로 이동. 가까운 적을 자동 사격합니다.
-- 점선 발판으로 이동해 첫 개틀링을 건설합니다. 발판에서 스크랩을 입금하며 완성 후 나갔다 다시 밟으면 다음 강화를 진행합니다.
+- 점선 발판으로 이동한 뒤 잠시 멈추면 첫 개틀링을 건설합니다. 발판에서 스크랩을 입금하며 완성 후 나갔다 다시 밟으면 다음 강화를 진행합니다.
 - 개틀링·테슬라·냉각·레일건은 Lv.3/6에서 외형과 공격이 진화합니다. 드론은 수집/수리 각각 최대 5대입니다.
 - 수집 20콤보는 3초간 전장 전체 자석 피버를 발동합니다.
 - 웨이브 종료 시 카드 3장 중 클릭/터치/1·2·3으로 선택. 5웨이브마다 보스, 3/6웨이브 후 확장과 채굴기 해금.
@@ -29,14 +36,20 @@ npm run build:poki   # dist-poki/ · Poki SDK 로더 포함, 실제 호스트 �
 
 넉백·찌그러짐·잔흔·히트스톱·포신 반동·고해상도 캔버스, 신스 베이스/보스 비트, 압축기와 오디오 제한, 아이콘/수치 카드 UI를 반영했습니다. 로컬 브라우저에서 이동·건설·모의 광고·재추첨·키보드 카드 선택·일시정지와 1280×720/390×844/844×390 배치를 확인했습니다.
 
-자동 경로 기준 첫 건설 0.9초, 스크랩 1.2초, 카드 45.2초, Lv.3 진화 100.5초, 보스 187.4초입니다. 사람의 실제 플레이 또는 리텐션 측정이 아닙니다.
+최신 자동 구매 경로(seed 22, 무료 카드, 광고·치트 없음)에서 첫 건설 1.18초, 첫 카드 약 25초, Lv.3 진화 65.60초, Lv.6 진화 221.15초를 측정했습니다. 5웨이브 보스는 별도 기준 장비 검사에서 첫 명중 후 23.80초에 처치됩니다. 사람의 실제 플레이 또는 리텐션 측정이 아닙니다. 수치·웨이브별 결과·측정 조건은 [밸런스 문서](docs/balance.md)를 참고하세요.
+
+개발 서버에서는 백틱(` / ~)으로 **BALANCE LAB**을 열 수 있습니다. 추정 DPS·최근 60초 스크랩/분·활성 풀 개수·FPS와 `+100 Scrap`, `Next Wave`, `Wave 5 Boss · T2×2`, `Force Card Draft`를 제공합니다. 치트를 쓰면 CHEATED가 표시되며, 배포 빌드에는 포함되지 않습니다.
 
 **실제 스마트폰 터치/음향, Chrome Performance 장기 녹화, 최신 SDK 공식 문서 대조, Poki Inspector 실호스트 검증은 아직 남아 있습니다.** 자세한 조건과 수치는 `docs/polish-qa.md`를 참고하세요. 황금 보급·드럼통·영구 성장·기체 6종·광고 부활은 후속 작업입니다.
 
-밸런스는 `src/config/balance.ts`, 카드는 `src/config/cards.ts`에서 조절합니다. 최신 기준은 사용자의 폴리싱 요청과 `docs/final-spec.md`이며 이전 기획과 충돌하는 부분은 이를 우선합니다.
+밸런스는 `src/config/balance.ts`, 카드는 `src/config/cards.ts`에서 조절합니다. 최신 수치 기준은 `docs/balance.md`이며 이전 기획의 수치보다 우선합니다.
 
 
 최신 비주얼은 **네이비 금속 배경 오프스크린 캐시, 가산 네온 발광, 4프레임 탄환 잔상, 탄성 반동·탄피, 60ms 피격 플래시, 치명타 숫자, 방향성 흔들림, 코어 위험 비네팅**을 포함합니다. 개발 전용 `/?qa=juice`로 적 100기/탄환 320발 이상의 부하 장면을 실행할 수 있습니다. 로컬 브라우저의 해당 장면에서 약 60fps를 확인했습니다. 측정 조건과 기기 제한은 `docs/visual-juice.md`를 참고하세요.
 
 
 사용자가 제공한 main.m4a / boss battle.m4a를 게임 BGM으로 연결했습니다. 원본 전체 길이를 보존한 AAC 경량화, 350ms 전환, 스트리밍·정지·광고 복구는 `docs/audio.md`를 참고하세요.
+
+시각 폴리싱 스킬은 `.agents/skills/volt-outpost-visuals/SKILL.md`(Codex), `.claude/skills/volt-outpost-visuals/SKILL.md`(Claude Code)에 동일하게 저장했습니다. 최초 `npm run qa:visual:install` 후 개발 서버에서 `npm run qa:visual`을 실행하면 `.visual-qa/current/`에 스크린샷과 report.json이 생성됩니다. QA 씬 주소는 `/?qaScene=combat`, `/?qaScene=evolution`, `/?qaScene=cards`이며 개발 빌드에서만 동작합니다. 수정 전후 결함과 검사 조건은 [시각 QA 기록](docs/visual-qa.md)을 참고하세요.
+
+최신 아트는 **폐철 조립소** 방향입니다. 노란 안전모의 정비사, 탄띠/절연체/압력통/분리 레일이 다른 포탑, 기계 도해 작업지시서 카드와 문맥형 건설 HUD를 적용했습니다. [아트 기준·설치 스킬·독립 리뷰·검증 조건](docs/art-direction.md)을 참고하세요.

@@ -17,14 +17,16 @@ export class Input {
     window.addEventListener('keyup', event => this.keys.delete(event.code));
     canvas.addEventListener('pointerdown', event => {
       if (this.pointerId !== null || event.button !== 0) return;
+      const bounds = canvas.getBoundingClientRect();
       this.pointerId = event.pointerId;
-      this.originX = this.pointerX = event.clientX;
-      this.originY = this.pointerY = event.clientY;
+      this.originX = this.pointerX = event.clientX - bounds.left;
+      this.originY = this.pointerY = event.clientY - bounds.top;
       canvas.setPointerCapture(event.pointerId);
     });
     canvas.addEventListener('pointermove', event => {
       if (event.pointerId === this.pointerId) {
-        this.pointerX = event.clientX; this.pointerY = event.clientY;
+        const bounds = canvas.getBoundingClientRect();
+        this.pointerX = event.clientX - bounds.left; this.pointerY = event.clientY - bounds.top;
         const dx = this.pointerX - this.originX, dy = this.pointerY - this.originY, distance = Math.hypot(dx, dy);
         if (distance > this.radius * 1.8) {
           this.originX = this.pointerX - dx / distance * this.radius * 1.8;
