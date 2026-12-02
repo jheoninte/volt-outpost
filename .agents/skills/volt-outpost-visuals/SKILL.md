@@ -10,6 +10,9 @@ description: >
 
 # VOLT OUTPOST — Visual Direction, Juice & Visual QA Skill
 
+## Latest caliber override (2026-12-03)
+
+`docs/caliber-tuning.md` supersedes earlier weapon durations and recoil rules: Gatling uses staggered independent 3px barrel recoil, +/-1.8 degree spread, two-tick muzzle flashes and a 120-slot ring with 12 seconds at rest plus fade. Six-segment Tesla lasts 120ms with 30Hz jitter, 100ms end sparks and golden slowed-target criticals. Cryo has a thin 2px ring, transparent fill and glass shatter. Rail has 250ms charge, one-render-frame 14px white core, 280ms shrinking glow and 10px reverse kick; request 40ms hit-stop only for heavies or 3+ pierces. Allow bounded micro trauma for Tesla synergy, ice death and every-fifth explosive round; ordinary Gatling stays shake/stop free. Preserve weapon-specific procedural SFX, shared compressor and mute state. Atlas is 1024x768; QA now covers 20 scenes, with --scene=evolution for desktop/portrait checks.
 ## Latest material craft override (2026-12-03)
 
 Read `docs/material-craft.md` before applying older examples below. Preserve industrial slate/gunmetal/olive/amber surfaces, cached bevels and weathering, a persistent decalCanvas with light wave fading, distinct caliber FX and the 120-slot 15-second brass ring. Strong camera shake/50ms hit-stop is reserved for rail fire, turret evolution and boss landing; ordinary fire/deaths/core hits request no shake. Keep bosses rigid, with a 1-second floor warning plus 180ms drop, never paper squash. Cached frost overlays stay thin/translucent. Current local BGM is buffered MP3 per `docs/audio-buffer.md`, replacing earlier AAC wording. `qa:visual` covers 19 scenes including boss warning/drop/landing. Follow current user instructions over historical examples.

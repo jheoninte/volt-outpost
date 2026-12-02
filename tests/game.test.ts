@@ -16,6 +16,7 @@ import { AudioEngine, MUTE_STORAGE_KEY } from '../src/audio/audioEngine';
 import { jumpWave, forceDraft, estimatedDps } from '../src/qa/balanceTools';
 import { prepareVisualScene, visualRandom, visualSceneName } from '../src/qa/visualScene';
 import { CameraSpring, buildPopScale } from '../src/core/microJuice';
+import { barrelKick } from '../src/entities/turret';
 import { BattleScars, lightningPoints } from '../src/rendering/craft';
 
 function seeded(seed = 7) { return () => { seed = (Math.imul(seed, 1664525) + 1013904223) | 0; return (seed >>> 0) / 4294967296; }; }
@@ -135,8 +136,8 @@ test('gatling evolves to twin/quad barrels and only every fifth round explodes',
   assert.deepEqual([1, 2, 3, 5, 6].map(evolutionTier), [0, 0, 1, 1, 2]);
   for (const level of [1, 3, 6]) {
     const g = setup(), p = g.pads[0]; p.level = level;
-    g.player.x = 1400; g.player.y = 1400; enemy(g, p.x - 140, p.y, 10000);
-    tick(g, B.fixedDt);
+    g.player.x = 1400; g.player.y = 1400; enemy(g, p.x - 280, p.y, 10000);
+    tick(g, .14);
     const active = g.bullets.items.filter(b => b.active);
     assert.equal(active.length, level === 6 ? 4 : level === 3 ? 2 : 1);
     assert.equal(active.some(b => b.splash), false);
@@ -450,7 +451,7 @@ test('15-wave late-game stress preserves bounded pools with 100 enemies and 384 
 });
 
 test('audio uses a compressor, per-sound cooldown and bounded polyphony; mute is immediate', async () => {
-  const original = globalThis.AudioContext; let oscillators = 0, compressors = 0;
+  const original = globalThis.AudioContext; let oscillators = 0, compressors = 0, noises = 0;
   const frequencies: number[] = [];
   let now = 1; const gains: { value: number }[] = [];
   const param = () => ({ value: 0, setValueAtTime(value: number) { this.value = value; }, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, cancelScheduledValues() {} });
@@ -464,13 +465,14 @@ test('audio uses a compressor, per-sound cooldown and bounded polyphony; mute is
     createMediaElementSource() { return { connect() {} }; }
     createBuffer(_: number, frames: number) { return { getChannelData() { return new Float32Array(frames); } }; }
     createOscillator() { oscillators++; return { frequency: { ...param(), setValueAtTime(value: number) { frequencies.push(value); } }, connect() {}, disconnect() {}, start() {}, stop() {}, onended: null, type: 'sine' }; }
+    createBufferSource() {noises++;return {buffer:null,playbackRate:param(),connect(){},disconnect(){},start(){},stop(){},onended:null};}
   }
   globalThis.AudioContext = AudioStub as unknown as typeof AudioContext;
   try {
     const sfx = new Sfx(undefined, async () => ({ duration: 200 }) as AudioBuffer); await sfx.unlock(); assert.equal(compressors, 1);
     for (let i = 0; i < 100; i++) sfx.shot(); assert.equal(oscillators, 1);
     for (let i = 0; i < 100; i++) { now += .1; sfx.shot(); }
-    assert.equal(oscillators, B.audio.voiceLimit);
+    assert.equal(oscillators+noises, B.audio.voiceLimit);
     sfx.setBlocked(true); assert.equal(gains[0].value, 0);
     sfx.setBlocked(false); sfx.setMuted(true); assert.equal(gains[0].value, 0);
     const build = new Sfx(undefined, async () => ({ duration: 200 }) as AudioBuffer); await build.unlock();
@@ -828,11 +830,11 @@ test('boss arrival warns for one second, ignores hits before landing and freezes
   g.damageEnemy(boss,10);assert.equal(boss.hp,hp-10);
 });
 
-test('gatling uses two-tick muzzle flashes, bounded angular spread and a 120-slot 15s casing ring', () => {
+test('gatling uses independent two-tick flashes, bounded spread and a 120-slot settled casing ring', () => {
   const g=setup(),pad=g.pads[0];pad.level=6;g.modifiers.turretRate=100;
   const target=enemy(g,pad.x+150,pad.y,1e8);target.kind='boss';const identities=g.casings.items.slice();
-  tick(g,B.fixedDt);assert.equal(pad.flash,2/60);pad.cooldown=100;
-  tick(g,B.fixedDt);assert.ok(pad.flash>0);tick(g,B.fixedDt);assert.equal(pad.flash,0);pad.cooldown=0;
+  tick(g,B.fixedDt);assert.ok(Math.abs(pad.barrelFlash[0]-2/60)<1e-8);pad.cooldown=100;
+  tick(g,B.fixedDt);assert.ok(pad.barrelFlash[0]>0);tick(g,B.fixedDt);assert.equal(pad.barrelFlash[0],0);pad.cooldown=0;
   tick(g,3);assert.equal(g.casings.items.filter(c=>c.active).length,120);
   assert.ok(pad.muzzleSize>=.8&&pad.muzzleSize<=1.25);
   for(const bullet of g.bullets.items)if(bullet.active)assert.ok(Math.abs(Math.atan2(bullet.vy,bullet.vx))<=Math.PI/90+1e-9);
@@ -854,11 +856,11 @@ test('ice deaths use a separate bounded shatter pool; low-health tanks and core 
 
 test('Tesla residue, rail heat and camera kick have distinct timed lifetimes', () => {
   const g=setup(),tesla=g.pads.find(p=>p.kind==='tesla')!;tesla.level=1;
-  const e=enemy(g,tesla.x-80,tesla.y,10000);tick(g,B.fixedDt);assert.equal(e.shock,.12);
+  const e=enemy(g,tesla.x-80,tesla.y,10000);tick(g,B.fixedDt);assert.equal(e.shock,B.caliber.teslaSparkSeconds);
   tesla.level=0;tick(g,.15);assert.equal(e.shock,0);
   const rail=g.pads.find(p=>p.kind==='railgun')!;rail.level=1;e.x=rail.x;e.y=rail.y+120;
   tick(g,B.fixedDt);assert.equal(rail.charging,true);tick(g,.25);
-  assert.equal(g.craft.railSerial,1);assert.equal(g.hitStop,.05);assert.ok(g.craft.heat.items.some(h=>h.active));
+  assert.equal(g.craft.railSerial,1);assert.equal(g.hitStop,0);assert.ok(g.craft.heat.items.some(h=>h.active));
   assert.ok(Math.abs(g.craft.kickY)>0);rail.level=0;tick(g,2.6);
   assert.ok(g.craft.heat.items.every(h=>!h.active));assert.ok(g.craft.scars.items.some(s=>s.active&&s.kind===2));
 });
@@ -876,10 +878,11 @@ test('persistent scar cache paints only new marks, fades at wave boundaries and 
   g.reset();cache.sync(g);assert.equal(cache.stamps,0);
 });
 
-test('midpoint lightning reuses 17 points, preserves endpoints and jitters only interior vertices', () => {
-  const x=new Float32Array(17),y=new Float32Array(17);lightningPoints(x,y,10,20,190,110,1,3);
-  assert.equal(x[0],10);assert.equal(y[0],20);assert.equal(x[16],190);assert.equal(y[16],110);
-  const middle=y[8];lightningPoints(x,y,10,20,190,110,1.1,3);assert.notEqual(y[8],middle);
+test('six-segment midpoint lightning reuses seven points and changes only every two frames', () => {
+  const x=new Float32Array(7),y=new Float32Array(7);lightningPoints(x,y,10,20,190,110,1.001,3);
+  assert.equal(x[0],10);assert.equal(y[0],20);assert.equal(x[6],190);assert.equal(y[6],110);
+  const middle=y[3];lightningPoints(x,y,10,20,190,110,1.017,3);assert.equal(y[3],middle);
+  lightningPoints(x,y,10,20,190,110,1.035,3);assert.notEqual(y[3],middle);
   assert.ok(x.every(Number.isFinite)&&y.every(Number.isFinite));
 });
 
@@ -889,4 +892,106 @@ test('craft saturation cannot lose kill rewards; stencils and wave plate clocks 
   assert.equal(g.kills,5);assert.ok(g.craft.stamps.items.some(s=>s.active&&s.kind===1));
   g.craft.announce(5,true);tick(g,1.3);assert.equal(g.craft.bannerTime,0);
   const before=g.craft.revision;g.reset();assert.equal(g.craft.revision,before+1);assert.equal(g.craft.serial,0);
+});
+
+test('quad barrels fire left/right in order with independent 3px kicks and conserved volley damage', () => {
+  const g=setup(),p=g.pads[0];p.level=6;enemy(g,p.x+280,p.y,1e6);
+  tick(g,B.fixedDt);assert.equal(p.volleyRemaining,3);assert.equal(p.shots,1);
+  assert.ok(Math.abs(barrelKick(p.barrelRecoil[0])-3)<1e-6);assert.equal(p.barrelRecoil[3],0);
+  tick(g,.05);assert.equal(p.shots,2);assert.ok(p.barrelRecoil[3]>p.barrelRecoil[0]);
+  tick(g,.035);assert.equal(p.shots,3);assert.ok(p.barrelRecoil[1]>p.barrelRecoil[3]);
+  tick(g,.035);assert.equal(p.shots,4);assert.ok(p.barrelRecoil[2]>p.barrelRecoil[1]);
+  const bullets=g.bullets.items.filter(b=>b.active);
+  assert.ok(Math.abs(bullets.reduce((sum,b)=>sum+b.damage,0)-B.turret.gatling.damage*turretPower(6))<1e-9);
+  for(const b of bullets)assert.ok(Math.abs(Math.atan2(b.vy,b.vx))<=B.caliber.gatlingSpread+1e-9);
+  g.reset();assert.equal(p.volleyRemaining,0);assert.ok(p.barrelRecoil.every(v=>v===0));
+});
+
+test('only explosive Gatling impacts add trauma, without camera shake or hit-stop', () => {
+  for(const explosive of [false,true]){
+    const g=setup(),e=enemy(g,CENTER+200,CENTER,1000),b=g.bullets.acquire()!;
+    b.x=e.x-20;b.y=e.y;b.vx=1200;b.vy=0;b.life=1;b.damage=2;b.splash=explosive;b.hitMask.fill(0);
+    tick(g,B.fixedDt);assert.equal(g.shake,0);assert.equal(g.hitStop,0);
+    assert.equal(g.craft.trauma,explosive?.12:0);
+    if(explosive)assert.ok(g.beams.items.some(f=>f.active&&f.pulse&&f.radius===32));
+  }
+});
+
+test('Tesla gold synergy lasts 120ms, flashes three ticks and sends actual chain count to audio', () => {
+  const g=setup(),p=g.pads.find(p=>p.kind==='tesla')!;p.level=3;
+  const a=enemy(g,p.x-70,p.y,1000),b=enemy(g,p.x-130,p.y,1000);a.slow=2;
+  tick(g,B.fixedDt);
+  assert.ok(g.beams.items.some(f=>f.active&&f.kind===1&&f.color==='#FBBF24'&&f.maxLife===.12));
+  assert.equal(a.shock,0);assert.equal(b.shock,.1);assert.equal(g.craft.trauma,.08);
+  assert.ok(g.microFx.items.some(f=>f.active&&f.kind===3&&f.maxLife===3/60));
+  assert.ok(g.craft.sounds.items.some(s=>s.active&&s.kind===1&&s.value===2));
+});
+
+test('rail always kicks 10px, but only heavies or three pierces request 40ms stop', () => {
+  for(const count of [1,2,3])for(const heavy of [false,true]){
+    const g=setup(),p=g.pads.find(p=>p.kind==='railgun')!;p.level=1;
+    for(let i=0;i<count;i++){const e=enemy(g,p.x,p.y+100+i*60,1000);if(heavy&&i===0)e.kind='tank';}
+    tick(g,B.fixedDt+.25);
+    assert.equal(g.hitStop,heavy||count>=3?.04:0);assert.equal(g.shake,0);
+    assert.ok(Math.abs(Math.hypot(g.craft.kickX,g.craft.kickY)-10)<1e-9);
+    assert.ok(g.beams.items.some(b=>b.kind===3&&b.maxLife===.28));
+    assert.equal(g.craft.bits.items.filter(b=>b.active&&b.kind===3).length,count*3);
+    assert.ok(g.craft.sounds.items.some(e=>e.kind===4&&e.active));assert.ok(g.craft.sounds.items.some(e=>e.kind===5&&e.active));
+  }
+});
+
+test('casings eject to the right cone and fade only after twelve settled seconds', () => {
+  const g=setup();g.player.cooldown=0;enemy(g,g.player.x+250,g.player.y,1e6);tick(g,B.fixedDt);
+  const casing=g.casings.items.find(c=>c.active)!;const angle=Math.atan2(casing.vy,casing.vx);
+  assert.ok(angle>=70*Math.PI/180&&angle<=110*Math.PI/180);g.player.cooldown=Infinity;
+  tick(g,1);assert.equal(casing.bounces,2);tick(g,11.5);assert.ok(casing.active&&casing.settledAge<13.5);
+  tick(g,2);assert.equal(casing.active,false);
+});
+
+test('weapon sound ring overwrites safely at capacity and reset prevents stale replay', () => {
+  const g=setup(),items=g.craft.sounds.items;
+  for(let i=0;i<200;i++)g.craft.sound(1,i);
+  assert.equal(items.length,64);assert.equal(items[199%64].value,199);
+  g.reset();assert.equal(g.craft.soundSerial,0);assert.equal(g.craft.sounds.items,items);assert.ok(items.every(e=>!e.active));
+});
+
+test('a lethal Tesla endpoint leaves a pooled 100ms arc after its enemy slot becomes inactive', () => {
+  const g=setup(),p=g.pads.find(p=>p.kind==='tesla')!;p.level=1;
+  const e=enemy(g,p.x-70,p.y,1);e.slow=2;tick(g,B.fixedDt);
+  assert.equal(e.active,false);const arc=g.microFx.items.find(f=>f.active&&f.kind===4)!;
+  assert.equal(arc.maxLife,.1);assert.equal(arc.angle,1);p.level=0;tick(g,.12);assert.equal(arc.active,false);
+});
+
+test('weapon synthesis differentiates noise, chain pitch, glass triplet and charge/bass with pause cancellation', async () => {
+  const original=globalThis.AudioContext,originalRandom=Math.random;
+  let now=10;const oscillators: any[]=[],noises: any[]=[],filters: any[]=[];
+  const param=()=>({value:0,start:0,end:0,setValueAtTime(value:number){this.value=this.start=value;},linearRampToValueAtTime(){},exponentialRampToValueAtTime(value:number){this.end=value;},cancelScheduledValues(){}});
+  const node=(extra:object={})=>Object.assign({connect(){},disconnect(){},start(time=0){(this as any).started=time;},stop(){(this as any).stops=((this as any).stops??0)+1;},onended:null},extra);
+  class AudioStub{
+    state='running';sampleRate=44100;destination={};get currentTime(){return now;}async resume(){}
+    createGain(){return node({gain:param()});}
+    createDynamicsCompressor(){return node({threshold:param(),knee:param(),ratio:param(),attack:param(),release:param()});}
+    createBiquadFilter(){const filter=node({type:'',frequency:param(),Q:param()});filters.push(filter);return filter;}
+    createBuffer(_:number,frames:number){return {getChannelData:()=>new Float32Array(frames)};}
+    createOscillator(){const o=node({frequency:param(),type:''});oscillators.push(o);return o;}
+    createBufferSource(){const o=node({playbackRate:param(),buffer:null});noises.push(o);return o;}
+  }
+  const finish=()=>{for(const voice of [...oscillators,...noises])if(voice.onended){voice.onended();voice.onended=null;}};
+  globalThis.AudioContext=AudioStub as unknown as typeof AudioContext;
+  try{
+    const sfx=new Sfx(undefined,async()=>({duration:200}) as AudioBuffer);await sfx.unlock();
+    Math.random=()=>0;sfx.shot();assert.equal(noises.at(-1).playbackRate.value,.92);
+    for(let i=0;i<100;i++)sfx.shot();assert.equal(noises.length,1);finish();
+    now+=.06;Math.random=()=>1;sfx.shot();assert.equal(noises.at(-1).playbackRate.value,1.08);finish();
+    Math.random=()=>.5;now+=1;sfx.tesla(1);const low=oscillators.at(-1).frequency.start;finish();
+    now+=.1;sfx.tesla(6);assert.ok(Math.abs(oscillators.at(-1).frequency.start/low-1.35)<1e-9);finish();
+    now+=1;sfx.cryo();assert.equal(filters.at(-1).type,'bandpass');assert.equal(filters.at(-1).frequency.value,950);finish();
+    now+=1;const before=oscillators.length;sfx.shatter();const glass=oscillators.slice(before);
+    assert.equal(glass.length,3);assert.ok(glass.every(o=>o.type==='triangle'));assert.ok(glass[2].started-glass[0].started<.08);finish();
+    now+=1;sfx.railCharge();const charge=oscillators.at(-1);assert.equal(charge.frequency.start,220);assert.equal(charge.frequency.end,880);
+    sfx.setCombatPaused(true);assert.equal(charge.stops,2);finish();
+    now+=.2;sfx.setCombatPaused(false,.125);assert.equal(oscillators.at(-1).frequency.start,440);
+    now+=.2;sfx.railFire();const bass=oscillators.at(-3);assert.equal(bass.frequency.start,95);assert.equal(bass.frequency.end,32);assert.equal(bass.type,'sine');
+    finish();sfx.setMuted(true);const mutedCount=oscillators.length;now+=1;sfx.railFire();assert.equal(oscillators.length,mutedCount);
+  }finally{Math.random=originalRandom;globalThis.AudioContext=original;}
 });

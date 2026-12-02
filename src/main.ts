@@ -61,7 +61,8 @@ const buildCost = document.querySelector<HTMLElement>('#build-cost')!;
 const buildAction = document.querySelector<HTMLElement>('#build-action')!;
 const buildFill = document.querySelector<HTMLElement>('#build-fill')!;
 let muted = sfx.userMuted, focusLost = false, draftRevision = -1, draftWasOpen = false;
-let shots = 0, pickups = 0, teslas = 0, evolutions = 0, waves = 0;
+let shots = 0, pickups = 0, evolutions = 0, waves = 0;
+let weaponSoundCursor=0,soundRevision=game.craft.revision;
 let deposits = 0, purchases = 0, earnedAtHud = 0, walletPulseParity = false;
 let selectedSlot = -1, selectedRevision = -1, selectionTime = 0;
 let uiSuspended = false;
@@ -83,6 +84,8 @@ function syncActivity(): void {
   }
   const playing = !initializing && !adBlocked && !paused && !game.gameOver && !game.draft.active;
   sdk?.setPlaying(playing); sfx.setBlocked(adBlocked || focusLost || game.gameOver || initializing || document.hidden);
+  let charge=0;for(const pad of game.pads)if(pad.charging)charge=Math.max(charge,pad.charge);
+  sfx.setCombatPaused(paused||adBlocked||game.draft.active||game.gameOver||initializing,charge);
 }
 function updateAdButtons(): void {
   const available = !!sdk?.ready && sdk.mode !== 'offline' && !adBlocked && !initializing && selectedSlot < 0;
@@ -214,7 +217,7 @@ resumeButton.addEventListener('click', () => {
   if (adBlocked || initializing) return;
   if (game.gameOver) {
     game.reset(); view.resetCamera(); hudTimer = 0;
-    shots = pickups = teslas = evolutions = waves = deposits = purchases = earnedAtHud = 0;
+    shots = pickups = evolutions = waves = deposits = purchases = earnedAtHud = 0;
     overlayTitle.textContent = '잠시 정지'; overlayLabel.textContent = 'SYSTEM STANDBY';
     overlayDescription.textContent = '준비되면 전투를 계속하세요.'; resumeButton.textContent = '전투 계속하기 →';
   }
@@ -308,9 +311,14 @@ function frame(now: number): void {
     hudTimer -= delta; if (hudTimer <= 0) { updateHud(); hudTimer = 0.1; }
   }
   if (!paused && !adBlocked) {
+    if(soundRevision!==game.craft.revision){soundRevision=game.craft.revision;weaponSoundCursor=0;}
+    const last=game.craft.soundSerial;
+    for(let serial=Math.max(weaponSoundCursor+1,last-game.craft.sounds.items.length+1);serial<=last;serial++){
+      const event=game.craft.sounds.items[(serial-1)%game.craft.sounds.items.length];
+      if(event.serial===serial)sfx.weapon(event.kind,event.value);
+    }weaponSoundCursor=last;
     if (game.shotSerial !== shots) { sfx.shot(); shots = game.shotSerial; }
     if (game.pickupSerial !== pickups) { sfx.pickup(game.pickupPitch); pickups = game.pickupSerial; }
-    if (game.teslaSerial !== teslas) { sfx.tesla(); teslas = game.teslaSerial; }
     if (game.evolutionSerial !== evolutions) { sfx.evolution(); evolutions = game.evolutionSerial; }
     if (game.waveSerial !== waves) { sfx.wave(); waves = game.waveSerial; }
     if (game.depositSerial !== deposits) { sfx.buildTick(game.depositProgress); deposits = game.depositSerial; }

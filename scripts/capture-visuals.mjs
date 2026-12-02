@@ -36,12 +36,14 @@ const shots = [
   ['17-boss-warning-mobile', 'warning', 390, 844],
   ['18-boss-drop-mobile', 'drop', 390, 844],
   ['19-boss-landing-mobile', 'landing', 390, 844],
+  ['20-evolution-mobile', 'evolution', 390, 844],
 ];
+const requestedScene=process.argv.find(arg=>arg.startsWith('--scene='))?.slice(8);
 const browser = await chromium.launch({ headless: true });
 const errors = [], reports = [];
 let stressSample;
 try {
-  for (const [name, scene, width, height] of process.argv.includes('--stress-only') ? [] : shots) {
+  for (const [name, scene, width, height] of process.argv.includes('--stress-only') ? [] : requestedScene?shots.filter(shot=>shot[1]===requestedScene):shots) {
     const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, isMobile: width < 900, hasTouch: width < 900, reducedMotion: scene==='drop'?'no-preference':'reduce' });
     try {
       const page = await context.newPage();

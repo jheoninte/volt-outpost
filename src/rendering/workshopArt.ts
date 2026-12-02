@@ -35,7 +35,7 @@ function wear(c: Ink): void { box(c,-17,-13,7,1,'#e8dfbd');box(c,15,12,4,2,'#282
 
 /** Authored mechanical illustrations, rasterized once; no vector construction in combat loops. */
 export class WorkshopArt {
-  readonly image: Surface = surface(1024,640);
+  readonly image: Surface = surface(1024,768);
   private readonly cards = new Map<string,string>();
   constructor() {
     const c=this.image.getContext('2d') as Ink;
@@ -89,6 +89,13 @@ export class WorkshopArt {
       c.save();c.beginPath();c.rect(x,y,CELL,CELL);c.clip();c.globalCompositeOperation='source-in';
       box(c,x,y,CELL,CELL,'#ffffff');c.restore();
     }
+    for(let tier=0;tier<3;tier++){
+      c.save();c.translate((40+tier)%8*CELL+64,Math.floor((40+tier)/8)*CELL+68);this.turret(c,0,tier,false);c.restore();
+      c.save();c.translate((43+tier)%8*CELL+64,Math.floor((43+tier)/8)*CELL+68);
+      box(c,-4,-46,8,35,'#11252e');box(c,-3,-45,3,32,'#94aaa4');box(c,-5,-47,10,7,'#263e47');box(c,-3,-47,6,2,tier===2?'#f4bf68':tier===1?'#cba051':'#b0b5a5');c.restore();
+    }
+    c.drawImage(this.image,4*CELL,4*CELL,CELL,CELL,6*CELL,5*CELL,CELL,CELL);
+    c.save();c.beginPath();c.rect(6*CELL,5*CELL,CELL,CELL);c.clip();c.globalCompositeOperation='source-in';box(c,6*CELL,5*CELL,CELL,CELL,'#FBBF24');c.restore();
   }
   draw(c: CanvasRenderingContext2D, index: number, x: number, y: number, size = 90): void {
     c.drawImage(this.image,index%8*CELL,Math.floor(index/8)*CELL,CELL,CELL,x-size/2,y-size*68/128,size,size);
@@ -153,7 +160,7 @@ export class WorkshopArt {
     box(c,-7,-35,14,7,'#e6d7a9');box(c,-10,19,20,5,'#17272b');
     for(let i=0;i<4;i++)box(c,-7+i*4,20,2,3,'#71e6c7');
   }
-  private turret(c: Ink, kind: number, tier: number): void {
+  private turret(c: Ink, kind: number, tier: number, includeBarrels=true): void {
     const trim=tier===2?'#f4bf68':tier===1?'#cba051':'#b0b5a5';
     disc(c,0,5,27+tier*3,'#132127');disc(c,0,0,25+tier*3,'#526762');
     shape(c,'M-21-18 L-12-27 H14 L23-16 V17 L12 23 H-13 L-23 13Z','#4A5568');
@@ -163,7 +170,7 @@ export class WorkshopArt {
       pipe(c,'M-12 8 Q-38 20-34-8','#5b4932',10);
       for(let i=0;i<6;i++){c.save();c.translate(-31-i%2*2,-8+i*5);c.rotate(-.35);box(c,-5,-2,11,4,'#c9a25e');box(c,3,-2,4,4,'#f1c881');c.restore();}
       const barrels=tier===2?4:tier===1?2:1;
-      for(let i=0;i<barrels;i++){const x=(i-(barrels-1)/2)*8;box(c,x-4,-46,8,35,'#11252e');box(c,x-3,-45,3,32,'#94aaa4');box(c,x-5,-47,10,7,'#263e47');box(c,x-3,-47,6,2,trim);}
+      if(includeBarrels)for(let i=0;i<barrels;i++){const x=(i-(barrels-1)/2)*8;box(c,x-4,-46,8,35,'#11252e');box(c,x-3,-45,3,32,'#94aaa4');box(c,x-5,-47,10,7,'#263e47');box(c,x-3,-47,6,2,trim);}
       shape(c,'M-16-18 L-12-26 H12 L17-16 V4 L9 13 H-10 L-17 4Z','#69735c');
       box(c,-13,-19,26,5,trim);box(c,-7,-10,14,16,'#354f53');box(c,-5,-7,10,4,'#e2c889');
     } else if(kind===1){

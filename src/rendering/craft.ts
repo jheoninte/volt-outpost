@@ -2,17 +2,16 @@ import { BALANCE as B } from '../config/balance';
 import type { Game } from '../systems/game';
 import { surface, type Surface } from './background';
 
-/** Four midpoint subdivisions, 17 fixed points, endpoint-preserving. No recursive allocation. */
+function displace(x: Float32Array,y: Float32Array,a: number,b: number,dx: number,dy: number,amplitude: number,tick: number,seed: number): void {
+  if(b-a<=1)return;const m=(a+b)>>1,d=Math.sin(seed*17.1+m*13.7+tick*2.3)*amplitude;
+  x[m]=(x[a]+x[b])*.5-dy*d;y[m]=(y[a]+y[b])*.5+dx*d;
+  displace(x,y,a,m,dx,dy,amplitude*.53,tick,seed);displace(x,y,m,b,dx,dy,amplitude*.53,tick,seed);
+}
+/** Six segments, seven reusable points, quantized to two simulation frames. */
 export function lightningPoints(x: Float32Array,y: Float32Array,sx: number,sy: number,ex: number,ey: number,time: number,seed: number): void {
-  x[0]=sx;y[0]=sy;x[16]=ex;y[16]=ey;
+  x[0]=sx;y[0]=sy;x[6]=ex;y[6]=ey;
   const dx=ex-sx,dy=ey-sy,length=Math.hypot(dx,dy)||1;
-  let amplitude=Math.min(23,length*.12);
-  for(let step=16;step>=2;step/=2){
-    for(let a=0;a<16;a+=step){const b=a+step,m=a+step/2;
-      const displacement=Math.sin(seed*17.1+m*13.7+Math.floor(time*45)*2.3)*amplitude;
-      x[m]=(x[a]+x[b])*.5-dy/length*displacement;y[m]=(y[a]+y[b])*.5+dx/length*displacement;
-    }amplitude*=.53;
-  }
+  displace(x,y,0,6,dx/length,dy/length,Math.min(18,length*.11),Math.floor((time+1e-9)*30),seed);
 }
 
 /** Single fixed world canvas. Only new marks and wave boundaries touch its pixels. */
@@ -69,6 +68,7 @@ export function drawCraftBits(c: CanvasRenderingContext2D,game: Game): void {
     c.save();c.translate(bit.x,bit.y);c.rotate(bit.angle);c.globalAlpha=Math.min(1,bit.life/bit.maxLife);
     if(bit.kind===0){c.globalAlpha*=.32;c.fillStyle='#070b10';c.beginPath();c.arc(0,0,bit.size,0,Math.PI*2);c.fill();}
     else if(bit.kind===1){c.fillStyle='#bdeeff';c.strokeStyle='#4087a2';c.lineWidth=1;c.beginPath();c.moveTo(-bit.size,bit.size*.6);c.lineTo(0,-bit.size);c.lineTo(bit.size*.7,bit.size*.4);c.closePath();c.fill();c.stroke();}
+    else if(bit.kind===3){c.globalCompositeOperation='lighter';c.strokeStyle='#ffddb0';c.lineWidth=1.5;c.beginPath();c.moveTo(-bit.size,0);c.lineTo(bit.size*.5,0);c.stroke();}
     else{c.globalCompositeOperation='lighter';c.fillStyle='#FB923C';c.fillRect(-1,-3,2,5);}
     c.restore();
   }c.restore();

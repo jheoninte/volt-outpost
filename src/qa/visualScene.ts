@@ -42,6 +42,16 @@ export function prepareVisualScene(game: Game, scene: VisualScene): void {
   game.wave.spawned = game.wave.count;
   // Warm up through the real combat pipeline to capture genuine trails/recoil/beams.
   for (let i = 0; i < 60; i++) game.update(B.fixedDt, 0, 0);
+  if(scene==='evolution'){
+    // Align actual cooldowns, then advance the real combat pipeline: all four signatures coexist.
+    for(const pad of game.pads)if(pad.isTurret){pad.cooldown=.25;pad.volleyRemaining=0;pad.charging=false;}
+    game.pads.find(pad=>pad.kind==='railgun')!.cooldown=0;
+    game.enemies.items[22].arrival=0;
+    const tesla=game.pads.find(pad=>pad.kind==='tesla')!;let closest: (typeof game.enemies.items)[number]|undefined,best=Infinity;
+    for(const enemy of game.enemies.items)if(enemy.active){const d=(enemy.x-tesla.x)**2+(enemy.y-tesla.y)**2;if(d<best){closest=enemy;best=d;}}
+    if(closest){closest.slow=2;closest.slowFactor=.5;}
+    for(let i=0;i<18;i++)game.update(B.fixedDt,0,0);
+  }
   for (let i = 0; i < 32; i++) {
     const scrap = game.scraps.acquire()!, angle = i * 2.39996;
     scrap.x = C + Math.cos(angle) * (100 + i % 5 * 39);

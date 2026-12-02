@@ -3,6 +3,11 @@ import type { Pad } from './pad';
 import { workshopArt } from '../rendering/workshopArt';
 import { buildPopScale } from '../core/microJuice';
 
+export function gatlingBarrelIndex(ordinal: number,barrels: number): number {
+  const i=ordinal%barrels;return barrels===4?(i===0?0:i===1?3:i===2?1:2):i;
+}
+export function barrelKick(remaining: number): number {return B.caliber.barrelRecoil*(Math.max(0,remaining)/B.caliber.barrelSeconds)**2;}
+
 export function turretRange(pad: Pad, modifiers: RunModifiers): number {
   const tier = evolutionTier(pad.level);
   return B.turret[pad.turretKind].range * modifiers.turretRange * (pad.kind === 'cryo' ? B.evolution.cryoRange[tier] : 1);
@@ -21,13 +26,15 @@ export function drawTurret(ctx: CanvasRenderingContext2D, pad: Pad, time: number
     const pop = buildPopScale(progress); ctx.scale(pop,pop);
   }
   if (pad.kind !== 'tesla') ctx.rotate(pad.angle + Math.PI / 2);
-  workshopArt().draw(ctx,8+kind*3+tier,0,recoil,100+tier*4);
-  if(pad.flash>0 && pad.kind!=='tesla') {
-    if(pad.kind==='gatling'){
-      ctx.save();ctx.translate(0,-43+recoil);ctx.rotate(pad.muzzleAngle);ctx.scale(pad.muzzleSize,pad.muzzleSize);
-      workshopArt().draw(ctx,37+pad.shots%3,0,0,42);ctx.restore();
+  if(kind===0){
+    const size=100+tier*4,barrels=B.evolution.gatlingBarrels[tier];
+    for(let i=0;i<barrels;i++)workshopArt().draw(ctx,43+tier,(i-(barrels-1)/2)*8*size/128,reducedMotion?0:barrelKick(pad.barrelRecoil[i]),size);
+    workshopArt().draw(ctx,40+tier,0,0,size);
+    for(let i=0;i<barrels;i++)if(pad.barrelFlash[i]>0){
+      ctx.save();ctx.translate((i-(barrels-1)/2)*8*size/128,-43+(reducedMotion?0:barrelKick(pad.barrelRecoil[i])));
+      ctx.rotate(pad.muzzleAngle);ctx.scale(pad.muzzleSize,pad.muzzleSize);workshopArt().draw(ctx,37+(pad.shots+i)%3,0,0,34);ctx.restore();
     }
-  }
+  }else workshopArt().draw(ctx,8+kind*3+tier,0,recoil,100+tier*4);
   if(tier===2 && !reducedMotion) {
     ctx.globalAlpha=.6+Math.sin(time*5)*.25;ctx.fillStyle=pad.kind==='tesla'?'#a8e8f3':'#ffe4a3';ctx.fillRect(-3,15,6,3);ctx.globalAlpha=1;
   }

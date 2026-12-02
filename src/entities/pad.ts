@@ -27,6 +27,17 @@ export class Pad {
   charge = 0;
   muzzleAngle = 0;
   muzzleSize = 1;
+  readonly barrelRecoil = new Float32Array(4);
+  readonly barrelFlash = new Float32Array(4);
+  volleyRemaining = 0;
+  volleyBarrels = 1;
+  volleyOrdinal = 0;
+  volleyClock = 0;
+  volleyGap = 0;
+  volleyAngle = 0;
+  volleyDamage = 0;
+  volleyCritical = false;
+  volleyTier = 0;
 
   constructor(definition: (typeof PAD_DEFINITIONS)[number]) {
     this.x = B.worldSize / 2 + definition.x;
@@ -48,5 +59,8 @@ export class Pad {
     this.lockedUntilExit = this.occupied = this.depositing = false; this.angle = -Math.PI / 2;
     this.popTime = this.charge = 0; this.charging = false;
     this.muzzleAngle = 0; this.muzzleSize = 1;
+    this.barrelRecoil.fill(0);this.barrelFlash.fill(0);
+    this.volleyRemaining=this.volleyOrdinal=this.volleyClock=this.volleyDamage=0;
+    this.volleyBarrels=1;this.volleyCritical=false;
   }
 }

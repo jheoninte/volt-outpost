@@ -44,7 +44,7 @@ try {
     const q = window.__audioQA;
     return { contexts: q.contexts.length, sampleRate: q.contexts[0].sampleRate,
       buffers: q.decoded.map(b => ({ duration: b.duration, channels: b.numberOfChannels, pcmBytes: b.length*b.numberOfChannels*4 })),
-      sources: q.sources.map(s => ({ loop: s.loop, duration: s.buffer.duration })),
+      sources: q.sources.filter(s=>s.loop).map(s => ({ loop: s.loop, duration: s.buffer.duration })),
       audioElements: document.querySelectorAll('audio').length,
       gains: q.gains.slice(0,3).map(n => n.gain.value), compressors: q.compressors.length };
   });
@@ -77,7 +77,10 @@ try {
   assert.ok(mix.peak < 1, `Offline mix clipped: ${mix.peak}`);
   results.push({ name: 'Shipping audio graph worst-case overlap offline render', ...mix });
 
-  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  await page.bringToFront();
+  if(await page.locator('#overlay').isVisible())await page.locator('#resume').click();
+  await page.locator('#pause').click();
+  await page.waitForFunction(()=>Math.round(window.__audioQA.filters[0].frequency.value)===600);
   assert.equal(await page.evaluate(() => Math.round(window.__audioQA.filters[0].frequency.value)), 600);
   assert.ok(await page.evaluate(() => window.__audioQA.gains[0].gain.value > .69));
   await page.locator('#resume').click(); await page.waitForTimeout(250);

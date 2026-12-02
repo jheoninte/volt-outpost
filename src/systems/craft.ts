@@ -1,4 +1,7 @@
 import { ObjectPool } from '../core/pool';
+import { BALANCE as B } from '../config/balance';
+
+export type WeaponSound = 0 | 1 | 2 | 3 | 4 | 5; // Gatling, Tesla, cryo, shatter, charge, rail.
 
 /** Cosmetic RNG and bounded craft state never consume the economy/combat random stream. */
 export class Craft {
@@ -6,6 +9,9 @@ export class Craft {
   readonly bits = new ObjectPool(192, () => ({ active: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, maxLife: 0, size: 0, angle: 0, spin: 0, kind: 0 }));
   readonly heat = new ObjectPool(24, () => ({ active: false, x: 0, y: 0, endX: 0, endY: 0, life: 0, flash: 0, serial: 0 }));
   readonly stamps = new ObjectPool(8, () => ({ active: false, x: 0, y: 0, life: 0, kind: 0 }));
+  readonly sounds = new ObjectPool(64, () => ({ active: false as boolean, serial: 0, kind: 0 as WeaponSound, value: 0 }));
+  soundSerial = 0;
+  trauma = 0;
   serial = 0;
   railSerial = 0;
   revision = 0;
@@ -15,12 +21,18 @@ export class Craft {
   private casingCursor = 0;
   reset(): void {
     this.scars.clear(); this.bits.clear(); this.heat.clear(); this.stamps.clear();
+    this.sounds.clear();this.soundSerial=0;this.trauma=0;
     this.serial = this.railSerial = this.casingCursor = 0; this.seed = 147; this.revision++;
     this.kickX = this.kickY = this.kickVX = this.kickVY = this.bannerTime = 0;
     this.bannerWave = 0; this.bannerBoss = false;
   }
   random(): number { this.seed = Math.imul(this.seed,1664525)+1013904223|0; return (this.seed>>>0)/4294967296; }
   nextCasing(): number { return this.casingCursor++ % 120; }
+  sound(kind: WeaponSound,value=0): void {
+    const event=this.sounds.items[this.soundSerial%this.sounds.items.length];
+    event.active=true;event.serial=++this.soundSerial;event.kind=kind;event.value=value;
+  }
+  addTrauma(amount: number): void {this.trauma=Math.min(.3,this.trauma+amount);}
   scar(x: number,y: number,size: number,kind = 0,endX = x,endY = y): void {
     const mark = this.scars.items[this.serial % this.scars.items.length];
     mark.active = true; mark.serial = ++this.serial; mark.x=x;mark.y=y;mark.endX=endX;mark.endY=endY;
@@ -35,12 +47,22 @@ export class Craft {
     }
   }
   shatter(x: number,y: number): void {
+    this.sound(3);this.addTrauma(.10);
     for(let i=0;i<10;i++){
       const bit=this.bits.acquire();if(!bit)return;
       const a=this.random()*Math.PI*2,v=60+this.random()*130;
       bit.x=x;bit.y=y;bit.vx=Math.cos(a)*v;bit.vy=Math.sin(a)*v;
       bit.kind=1;bit.life=bit.maxLife=.35+this.random()*.3;
       bit.size=3+this.random()*4;bit.angle=a;bit.spin=(this.random()-.5)*15;
+    }
+  }
+  streak(x: number,y: number,angle: number): void {
+    for(let i=0;i<3;i++){
+      const bit=this.bits.acquire();if(!bit)return;
+      const a=angle+(this.random()-.5)*.28;
+      bit.x=x+Math.cos(angle)*10;bit.y=y+Math.sin(angle)*10;
+      bit.vx=Math.cos(a)*(180+this.random()*120);bit.vy=Math.sin(a)*(180+this.random()*120);
+      bit.angle=a;bit.kind=3;bit.spin=0;bit.size=11+this.random()*9;bit.life=bit.maxLife=.14+this.random()*.06;
     }
   }
   stamp(x: number,y: number,kind: number): void {
@@ -51,12 +73,13 @@ export class Craft {
     this.railSerial++;
     const heat=this.heat.acquire();if(heat){heat.x=x;heat.y=y;heat.endX=endX;heat.endY=endY;heat.life=2.5;heat.flash=1/60;heat.serial=this.railSerial;}
     this.scar(x,y,3,2,endX,endY);
-    this.kickX=-Math.cos(angle)*3;this.kickY=-Math.sin(angle)*3;
-    this.kickVX=-Math.cos(angle)*100;this.kickVY=-Math.sin(angle)*100;
+    this.kickX=-Math.cos(angle)*B.caliber.railKick;this.kickY=-Math.sin(angle)*B.caliber.railKick;
+    this.kickVX=this.kickVY=0;
   }
   announce(wave: number,boss: boolean): void { this.bannerTime=1.2;this.bannerWave=wave;this.bannerBoss=boss; }
   update(dt: number): void {
     this.bannerTime=Math.max(0,this.bannerTime-dt);
+    this.trauma=Math.max(0,this.trauma-dt*2.6);
     this.kickVX+=(-260*this.kickX-26*this.kickVX)*dt;this.kickVY+=(-260*this.kickY-26*this.kickVY)*dt;
     this.kickX+=this.kickVX*dt;this.kickY+=this.kickVY*dt;
     for(const bit of this.bits.items)if(bit.active){
