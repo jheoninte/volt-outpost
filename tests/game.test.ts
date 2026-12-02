@@ -16,6 +16,7 @@ import { AudioEngine, MUTE_STORAGE_KEY } from '../src/audio/audioEngine';
 import { jumpWave, forceDraft, estimatedDps } from '../src/qa/balanceTools';
 import { prepareVisualScene, visualRandom, visualSceneName } from '../src/qa/visualScene';
 import { CameraSpring, buildPopScale } from '../src/core/microJuice';
+import { BattleScars, lightningPoints } from '../src/rendering/craft';
 
 function seeded(seed = 7) { return () => { seed = (Math.imul(seed, 1664525) + 1013904223) | 0; return (seed >>> 0) / 4294967296; }; }
 function setup(): Game { const g = new Game(seeded(), false); g.player.cooldown = Infinity; return g; }
@@ -419,11 +420,12 @@ test('reroll is once per draft; shield is once per run; boost/shield timers free
   g.reset(); assert.equal(g.scrapBoost, 0); assert.equal(g.shieldUsed, false); assert.equal(g.draft.rerolls, 0);
 });
 
-test('death decals expire/recycle and boss/evolution hit-stop requests stay bounded', () => {
+test('temporary decals expire while battle scar events survive; boss death reserves shake contrast', () => {
   const g = setup(); const boss = enemy(g, CENTER, CENTER - 220, 100); boss.kind = 'boss';
-  g.damageEnemy(boss, 1000); assert.equal(g.hitStop, B.polish.bossHitStop); assert.equal(g.bossSerial, 1);
+  g.damageEnemy(boss, 1000); assert.equal(g.hitStop, 0); assert.equal(g.shake, 0); assert.equal(g.bossSerial, 1);
   assert.ok(g.decals.items.some(d => d.active)); tick(g, B.polish.decalSeconds + 0.1);
   assert.ok(g.decals.items.every(d => !d.active));
+  assert.ok(g.craft.scars.items.some(mark=>mark.active));
   g.reset(); assert.equal(g.hitStop, 0); assert.ok(g.decals.items.every(d => !d.active));
 });
 
@@ -732,7 +734,7 @@ test('running across a pad cannot accidentally drain the upgrade budget', () => 
 
 test('boss hull takes bounded rigid impulses, settles, and never requests squash', () => {
   const g = setup(); g.wave.number = 5; g.spawn('boss');
-  const e = g.enemies.items.find(e => e.active)!; e.x = CENTER; e.y = CENTER-180; e.speed=0; e.attack=Infinity;
+  const e = g.enemies.items.find(e => e.active)!; e.arrival=0; e.x = CENTER; e.y = CENTER-180; e.speed=0; e.attack=Infinity;
   const x=e.x,y=e.y;
   for(let i=0;i<30;i++)g.damageEnemy(e,1,false,e.x-50,e.y);
   tick(g,.1);assert.ok(e.joltX>0);assert.ok(Math.abs(e.joltX)<=2.2);assert.equal(e.squash,0);
@@ -742,7 +744,7 @@ test('boss hull takes bounded rigid impulses, settles, and never requests squash
 
 test('boss slam waits 250ms, freezes in drafts, then deals one committed impact', () => {
   const g=setup();g.wave.number=5;g.spawn('boss');
-  const e=g.enemies.items.find(e=>e.active)!;e.x=CENTER;e.y=CENTER-78;e.speed=0;e.attack=0;
+  const e=g.enemies.items.find(e=>e.active)!;e.arrival=0;e.x=CENTER;e.y=CENTER-78;e.speed=0;e.attack=0;
   tick(g,B.fixedDt);assert.equal(e.charging,true);assert.equal(g.coreHp,B.core.hp);
   const charge=e.charge;g.draft.active=true;tick(g,1);assert.equal(e.charge,charge);g.draft.active=false;
   tick(g,B.micro.chargeSeconds-B.fixedDt);assert.equal(g.coreHp,B.core.hp);
@@ -814,4 +816,77 @@ test('camera spring agrees at 30/60/120Hz and build overshoot follows all four l
   for(const hz of [30,60,120]){const camera=new CameraSpring(0,0);for(let i=0;i<hz;i++)camera.update(1/hz,40,-20);results.push(camera);}
   assert.ok(Math.abs(results[0].x-results[2].x)<1e-9);assert.ok(results[0].x>39&&results[0].x<40);
   assert.equal(buildPopScale(0),.2);assert.equal(buildPopScale(.45),1.38);assert.equal(buildPopScale(.72),.92);assert.equal(buildPopScale(1),1);
+});
+
+test('boss arrival warns for one second, ignores hits before landing and freezes during drafts', () => {
+  const g=setup();g.wave.number=5;g.spawn('boss');const boss=g.enemies.items.find(e=>e.active)!;
+  boss.x=CENTER+190;boss.y=CENTER-160;boss.speed=0;boss.attack=Infinity;
+  const hp=boss.hp;g.damageEnemy(boss,999);assert.equal(boss.hp,hp);
+  tick(g,.5);const remaining=boss.arrival;g.draft.active=true;tick(g,2);assert.equal(boss.arrival,remaining);
+  g.draft.active=false;tick(g,.5+B.boss.dropSeconds);assert.equal(boss.arrival,0);assert.equal(g.shake,9);assert.equal(g.hitStop,.05);
+  assert.ok(g.microFx.items.some(f=>f.active&&f.kind===2));assert.ok(g.craft.serial>0);
+  g.damageEnemy(boss,10);assert.equal(boss.hp,hp-10);
+});
+
+test('gatling uses two-tick muzzle flashes, bounded angular spread and a 120-slot 15s casing ring', () => {
+  const g=setup(),pad=g.pads[0];pad.level=6;g.modifiers.turretRate=100;
+  const target=enemy(g,pad.x+150,pad.y,1e8);target.kind='boss';const identities=g.casings.items.slice();
+  tick(g,B.fixedDt);assert.equal(pad.flash,2/60);pad.cooldown=100;
+  tick(g,B.fixedDt);assert.ok(pad.flash>0);tick(g,B.fixedDt);assert.equal(pad.flash,0);pad.cooldown=0;
+  tick(g,3);assert.equal(g.casings.items.filter(c=>c.active).length,120);
+  assert.ok(pad.muzzleSize>=.8&&pad.muzzleSize<=1.25);
+  for(const bullet of g.bullets.items)if(bullet.active)assert.ok(Math.abs(Math.atan2(bullet.vy,bullet.vx))<=Math.PI/90+1e-9);
+  assert.equal(g.shake,0);assert.equal(g.hitStop,0);
+  pad.level=0;tick(g,.9);assert.ok(g.casings.items.every(c=>!c.active||c.bounces===2));
+  const casing=g.casings.items.find(c=>c.active)!;const x=casing.x,y=casing.y;tick(g,1);
+  assert.equal(casing.x,x);assert.equal(casing.y,y);assert.ok(casing.active);
+  tick(g,15);assert.ok(g.casings.items.every(c=>!c.active));assert.deepEqual(g.casings.items,identities);
+});
+
+test('ice deaths use a separate bounded shatter pool; low-health tanks and core emit dark smoke', () => {
+  const g=setup(),ice=enemy(g,CENTER+180,CENTER,10);ice.slow=1;g.damageEnemy(ice,20);
+  assert.equal(g.craft.bits.items.filter(b=>b.active&&b.kind===1).length,10);
+  assert.equal(g.particles.items.filter(p=>p.active).length,0);
+  const tank=enemy(g,CENTER-180,CENTER,100);tank.kind='tank';tank.hp=40;g.coreHp=g.coreMax*.4;
+  tick(g,.4);assert.ok(g.craft.bits.items.some(b=>b.active&&b.kind===0));assert.ok(g.craft.bits.items.some(b=>b.active&&b.kind===2));
+  g.reset();assert.ok(g.craft.bits.items.every(b=>!b.active));
+});
+
+test('Tesla residue, rail heat and camera kick have distinct timed lifetimes', () => {
+  const g=setup(),tesla=g.pads.find(p=>p.kind==='tesla')!;tesla.level=1;
+  const e=enemy(g,tesla.x-80,tesla.y,10000);tick(g,B.fixedDt);assert.equal(e.shock,.12);
+  tesla.level=0;tick(g,.15);assert.equal(e.shock,0);
+  const rail=g.pads.find(p=>p.kind==='railgun')!;rail.level=1;e.x=rail.x;e.y=rail.y+120;
+  tick(g,B.fixedDt);assert.equal(rail.charging,true);tick(g,.25);
+  assert.equal(g.craft.railSerial,1);assert.equal(g.hitStop,.05);assert.ok(g.craft.heat.items.some(h=>h.active));
+  assert.ok(Math.abs(g.craft.kickY)>0);rail.level=0;tick(g,2.6);
+  assert.ok(g.craft.heat.items.every(h=>!h.active));assert.ok(g.craft.scars.items.some(s=>s.active&&s.kind===2));
+});
+
+test('persistent scar cache paints only new marks, fades at wave boundaries and clears only on run reset', () => {
+  const g=setup();let writes=0,blits=0;
+  const paint=new Proxy({}, {get:()=>()=>{writes++;},set:()=>true});
+  const image={width:1600,height:1600,getContext:()=>paint} as unknown as OffscreenCanvas;
+  const cache=new BattleScars(image);g.scorch(CENTER,CENTER,30);cache.sync(g);const initial=writes;
+  const target={drawImage(){blits++;}} as unknown as CanvasRenderingContext2D;
+  for(let i=0;i<600;i++){cache.sync(g);cache.draw(target);}assert.equal(writes,initial);assert.equal(blits,600);
+  tick(g,5);cache.sync(g);assert.equal(cache.stamps,1);
+  g.wave.number++;cache.sync(g);assert.ok(writes>initial);assert.equal(cache.stamps,1);
+  for(let i=0;i<300;i++)g.craft.scar(i,i,10);cache.sync(g);assert.equal(cache.stamps,129);
+  g.reset();cache.sync(g);assert.equal(cache.stamps,0);
+});
+
+test('midpoint lightning reuses 17 points, preserves endpoints and jitters only interior vertices', () => {
+  const x=new Float32Array(17),y=new Float32Array(17);lightningPoints(x,y,10,20,190,110,1,3);
+  assert.equal(x[0],10);assert.equal(y[0],20);assert.equal(x[16],190);assert.equal(y[16],110);
+  const middle=y[8];lightningPoints(x,y,10,20,190,110,1.1,3);assert.notEqual(y[8],middle);
+  assert.ok(x.every(Number.isFinite)&&y.every(Number.isFinite));
+});
+
+test('craft saturation cannot lose kill rewards; stencils and wave plate clocks reset', () => {
+  const g=setup();for(let i=0;i<300;i++)g.craft.shatter(CENTER,CENTER);
+  for(let i=0;i<5;i++)g.damageEnemy(enemy(g,CENTER+i*20,CENTER-180,1),5);
+  assert.equal(g.kills,5);assert.ok(g.craft.stamps.items.some(s=>s.active&&s.kind===1));
+  g.craft.announce(5,true);tick(g,1.3);assert.equal(g.craft.bannerTime,0);
+  const before=g.craft.revision;g.reset();assert.equal(g.craft.revision,before+1);assert.equal(g.craft.serial,0);
 });

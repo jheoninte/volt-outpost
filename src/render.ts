@@ -6,8 +6,9 @@ import { workshopArt } from './rendering/workshopArt';
 import { BackgroundCache, GlowAtlas } from './rendering/background';
 import { CameraSpring } from './core/microJuice';
 import { EdgeIndicators } from './rendering/edgeIndicators';
+import { BattleScars, lightningPoints, drawCraftGround, drawCraftBits, drawCraftBanner, chargeArc } from './rendering/craft';
 
-const TRAIL_COLORS = ['#d9ff95', '#87eaff', '#ffba6b'];
+const TRAIL_COLORS = ['#edc979', '#87eaff', '#ffba6b'];
 const NO_DASH: number[] = [];
 const PAD_DASH = [7, 5];
 const REPAIR_DASH = [3, 4];
@@ -23,6 +24,9 @@ canvas.dataset.backgroundMode = typeof OffscreenCanvas !== 'undefined' ? 'offscr
 let vignette: CanvasGradient, dangerVignette: CanvasGradient;
 const camera = new CameraSpring(half, half + 40);
 const edges = new EdgeIndicators();
+const scars = new BattleScars();
+const lightningX=new Float32Array(17),lightningY=new Float32Array(17);
+let lastRailFlash=0,lastCraftRevision=-1;
 let width = 0, height = 0, scale = 1, dpr = 1, elapsed = 0, coreHp: number = B.core.hp;
 let trauma = 0, shakeClock = 0;
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -139,6 +143,7 @@ function core(): void {
   if(game.shield>0)ring(half,half,95,'#8af4f1',5);
   contactShadow(half,half+20,51,22);
   art.draw(ctx,1,half,half,132);
+  if(game.coreHp<=game.coreMax*.5)art.draw(ctx,34,half,half,132);
   if(game.coreHp/game.coreMax<=B.micro.warningHp)ring(half,half,55,'#ff806966',2);
   ring(half,half-10,23+Math.sin(elapsed*3)*2,'#93e8d12b',3);
   rect(half-39,half-70,78,5,'#0a151b');rect(half-39,half-70,78*coreHp/game.coreMax,5,coreHp<90?'#f08056':'#92d5c1');
@@ -251,8 +256,8 @@ function drawFields(): void {
       ctx.fillStyle = '#82dce7'; ctx.beginPath(); ctx.arc(field.x, field.y, field.radius, 0, Math.PI * 2); ctx.fill();
       ctx.globalAlpha = 0.4; ring(field.x, field.y, field.radius, '#9df7ff', 2);
     } else {
-      ctx.lineWidth = field.radius * 2; ctx.strokeStyle = '#e19bff'; ctx.beginPath(); ctx.moveTo(field.x, field.y); ctx.lineTo(field.endX, field.endY); ctx.stroke();
-      ctx.globalAlpha = 0.6; ctx.lineWidth = 3; ctx.strokeStyle = '#ffc8f0'; ctx.stroke();
+      ctx.globalAlpha=.075*Math.min(1,field.life);ctx.lineWidth = field.radius * 2; ctx.strokeStyle = '#b24b2a'; ctx.beginPath(); ctx.moveTo(field.x, field.y); ctx.lineTo(field.endX, field.endY); ctx.stroke();
+      ctx.globalAlpha = .42*Math.min(1,field.life); ctx.lineWidth = 2; ctx.strokeStyle = '#FB923C'; ctx.stroke();
     }
     ctx.restore();
   }
@@ -285,13 +290,20 @@ function drawBeams(): void {
       ctx.strokeStyle = beam.color; ctx.lineWidth = beam.width + 5; ctx.globalAlpha = life * 0.2;
       ctx.beginPath(); ctx.moveTo(beam.x, beam.y); ctx.lineTo(beam.endX, beam.endY); ctx.stroke();
       ctx.lineWidth = beam.width; ctx.globalAlpha = life; ctx.beginPath(); ctx.moveTo(beam.x, beam.y);
-      const dx = beam.endX - beam.x, dy = beam.endY - beam.y, length = Math.hypot(dx, dy) || 1;
-      for (let i = 1; i < 5; i++) {
-        const jag = beam.width < 5 ? Math.sin(i * 13 + elapsed * 40) * 10 : 0;
-        ctx.lineTo(beam.x + dx * i / 5 - dy / length * jag, beam.y + dy * i / 5 + dx / length * jag);
+      if(beam.color==='#38BDF8'){
+        lightningPoints(lightningX,lightningY,beam.x,beam.y,beam.endX,beam.endY,elapsed,beam.x+beam.y);
+        for(let i=1;i<16;i++)ctx.lineTo(lightningX[i],lightningY[i]);
       }
       ctx.lineTo(beam.endX, beam.endY); ctx.stroke();
     }
+  }
+  if(!reducedMotion && game.craft.railSerial!==lastRailFlash){
+    for(const heat of game.craft.heat.items)if(heat.active&&heat.serial===game.craft.railSerial){
+      ctx.globalCompositeOperation='difference';ctx.globalAlpha=.8;ctx.strokeStyle='#ffffff';ctx.lineWidth=8;
+      ctx.beginPath();ctx.moveTo(heat.x,heat.y);ctx.lineTo(heat.endX,heat.endY);ctx.stroke();
+      ctx.globalCompositeOperation='lighter';ctx.globalAlpha=1;ctx.lineWidth=3;ctx.stroke();
+    }
+    lastRailFlash=game.craft.railSerial;
   }
   ctx.restore();
 }
@@ -308,12 +320,14 @@ function drawGuide(): void {
 }
 function render(paused: boolean, presentationDt = 0): void {
   elapsed = game.elapsed; coreHp = game.coreHp;
+  if(lastCraftRevision!==game.craft.revision){lastCraftRevision=game.craft.revision;lastRailFlash=0;}
   if (!paused) {
     trauma = Math.max(Math.max(0, trauma - presentationDt * 2.6), Math.min(1, game.shake / 9));
     shakeClock += presentationDt;
   }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#0a0d15'; ctx.fillRect(0, 0, width, height);
   ctx.save(); ctx.translate(width / 2, height / 2);
+  if(!reducedMotion)ctx.translate(game.craft.kickX,game.craft.kickY);
   if (!reducedMotion && trauma > 0 && !paused) {
     const amplitude = trauma * trauma * 9;
     const along = Math.sin(shakeClock * 97) * amplitude, across = Math.sin(shakeClock * 151) * amplitude * .24;
@@ -321,7 +335,7 @@ function render(paused: boolean, presentationDt = 0): void {
     ctx.translate(cos * along - sin * across, sin * along + cos * across);
   }
   ctx.scale(scale, scale); ctx.translate(-camera.x, -camera.y); ctx.imageSmoothingEnabled = false;
-  floor(); energyWires();
+  floor(); scars.sync(game);scars.draw(ctx);energyWires();drawCraftGround(ctx,game,scale);
   for (const decal of game.decals.items) {
     if (!decal.active) continue;
     ctx.save(); ctx.translate(decal.x, decal.y); ctx.rotate(decal.angle);
@@ -336,25 +350,37 @@ function render(paused: boolean, presentationDt = 0): void {
   core();
   for (const e of enemies.items) {
     if (!e.active) continue;
+    if(e.arrival>0){
+      const progress=Math.max(0,Math.min(1,1-(e.arrival-B.boss.dropSeconds)/B.boss.arrivalSeconds));
+      ring(e.x,e.y,55+(1-progress)*90,'#F43F5E',2/scale);
+      ctx.fillStyle='#f43f5e12';ctx.beginPath();ctx.arc(e.x,e.y,55,0,Math.PI*2);ctx.fill();
+      if(e.arrival>B.boss.dropSeconds)continue;
+    }
     const units=e.radius/B.enemy.radius;
     contactShadow(e.x,e.y+e.radius*.65,e.radius*1.25,e.radius*.52);
     ctx.save();ctx.translate(Math.round(e.x),Math.round(e.y));ctx.scale(units,units);
+    if(e.arrival>0&&!reducedMotion)ctx.translate(0,-180*(e.arrival/B.boss.dropSeconds)**2/units);
     const kind=e.kind==='normal'?0:e.kind==='runner'?1:e.kind==='tank'?2:3;
     if(kind===3){
+      if(!reducedMotion)ctx.rotate(Math.sin(e.gait)*.003);
       art.draw(ctx,28,0,0,78);
       ctx.save();ctx.translate(reducedMotion?0:e.joltX/units,reducedMotion?0:e.joltY/units);
       if(!reducedMotion)ctx.rotate(e.joltX*.004);
       art.draw(ctx,29,0,0,78);
+      if(e.hp<=e.maxHp*.5)art.draw(ctx,33,0,0,78);
       if(e.flash>0){ctx.globalAlpha=.55;art.draw(ctx,30,0,0,78);ctx.globalAlpha=1;}
       ctx.restore();
     } else {
       ctx.save();ctx.translate(reducedMotion?0:e.joltX/units,reducedMotion?0:e.joltY/units);
+      if(!reducedMotion){ctx.rotate(Math.sin(e.gait)*(kind===2?.007:.023));ctx.translate(0,-Math.abs(Math.sin(e.gait))*1.2/units);}
       art.draw(ctx,2+kind,0,0,76);
+      if(kind===2&&e.hp<=e.maxHp*.5)art.draw(ctx,33,0,0,76);
       if(e.flash>0){ctx.globalAlpha=.76;art.draw(ctx,24+kind,0,0,76);ctx.globalAlpha=1;}
       ctx.restore();
     }
     if(e.hp<e.maxHp){rect(-15,-29,30,3,'#1c2229');rect(-15,-29,30*e.hp/e.maxHp,3,'#e69c63');}
-    if(e.freeze>0){ctx.strokeStyle='#b4f7ff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,27,0,Math.PI*2);ctx.stroke();}
+    if(e.slow>0||e.freeze>0)art.draw(ctx,35,0,0,76);
+    if(e.shock>0){ctx.globalAlpha=e.shock/.12;art.draw(ctx,36,0,0,76);ctx.globalAlpha=1;}
     if(e.kind==='boss'){ctx.fillStyle='#f9d097';ctx.font='bold 8px Segoe UI,sans-serif';ctx.textAlign='center';ctx.fillText('BOSS',0,-38);}
     ctx.restore();
   }
@@ -363,7 +389,7 @@ function render(paused: boolean, presentationDt = 0): void {
   for (const b of bullets.items) {
     if (!b.active) continue;
     const radius = b.splash ? 22 : 13;
-    ctx.globalAlpha = .65; glows.draw(ctx, b.x, b.y, radius, b.splash ? 3 : 1); ctx.globalAlpha = 1;
+    ctx.globalAlpha = .65; glows.draw(ctx, b.x, b.y, radius, 3); ctx.globalAlpha = 1;
     ctx.strokeStyle = b.color; ctx.lineWidth = b.splash ? 5 : 3;
     ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.previousX, b.previousY); ctx.stroke();
     rect(b.x - 1.5, b.y - 1.5, 3, 3, '#ffffff');
@@ -373,11 +399,15 @@ function render(paused: boolean, presentationDt = 0): void {
   drawDrones();
   drawGuide();
   mech(); foregroundMicro();
+  chargeArc(ctx,player.x,player.y,1-Math.max(0,player.cooldown)/B.player.cooldown,23,'#EAB308');
+  for(const pad of game.pads)if(pad.isTurret&&pad.level>0&&pad.unlockStage<=game.expansionStage)
+    chargeArc(ctx,pad.x,pad.y,pad.charging?1-pad.charge/B.micro.chargeSeconds:1-Math.max(0,pad.cooldown)/(B.turret[pad.turretKind].cooldown/game.modifiers.turretRate),35,pad.charging?'#FB923C':'#c7ad73');
   for (const c of game.casings.items) {
     if (!c.active) continue;
-    ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.angle); ctx.globalAlpha = Math.min(1, c.life / .15);
-    rect(-3, -1, 6, 3, '#c69f58'); rect(-2, -1, 3, 1, '#ffe4a0'); ctx.restore();
+    ctx.save();ctx.globalAlpha=.35;rect(c.x-2,c.y+2,5,2,'#090c12');ctx.translate(c.x,c.y-c.z);ctx.rotate(c.angle);ctx.globalAlpha=Math.min(.85,c.life/2);
+    rect(-2,-1,5,2,'#aa813f');rect(-2,-1,3,1,'#e2c57e');ctx.restore();
   }
+  drawCraftBits(ctx,game);
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   for (const p of particles.items) {
     if (!p.active) continue;
@@ -393,7 +423,8 @@ function render(paused: boolean, presentationDt = 0): void {
     ctx.save(); ctx.translate(n.x, n.y); ctx.scale(pop, pop);
     ctx.globalAlpha = Math.min(1, n.life / .2); ctx.textAlign = 'center';
     const font = n.damage ? Math.max(10, 9 / scale) : Math.max(12, 10 / scale);
-    ctx.font = `${n.pop > 1 ? 'bold ' : ''}${font}px Consolas, monospace`;
+    ctx.font = `900 ${font}px Consolas, monospace`;
+    ctx.letterSpacing='.35px';
     ctx.strokeStyle = '#060a13'; ctx.lineWidth = 2 / scale; ctx.lineJoin = 'round'; ctx.strokeText(n.text, 0, 0);
     ctx.fillStyle = n.color; ctx.fillText(n.text, 0, 0); ctx.restore();
   }
@@ -414,6 +445,7 @@ function render(paused: boolean, presentationDt = 0): void {
     ctx.fillStyle = '#d5fc73'; ctx.textAlign = 'center'; ctx.font = '10px Consolas, monospace'; ctx.fillText('◆ CORE', x, y);
   }
   edges.draw(game,ctx,camera.x,camera.y,scale,width,height);
+  if(!paused)drawCraftBanner(ctx,game,width,height,reducedMotion);
   if (input.pointerId !== null && !paused) {
     ring(input.originX, input.originY, input.radius, '#e6f5c833', 2);
     const dx = input.pointerX - input.originX, dy = input.pointerY - input.originY, length = Math.hypot(dx, dy);

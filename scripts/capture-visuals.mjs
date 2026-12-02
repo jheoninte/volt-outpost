@@ -30,13 +30,19 @@ const shots = [
   ['11-micro-mobile', 'micro', 390, 844],
   ['12-edges-mobile', 'edges', 390, 844],
   ['13-edges-landscape', 'edges', 844, 390],
+  ['14-boss-warning-desktop', 'warning', 1280, 720],
+  ['15-boss-drop-desktop', 'drop', 1280, 720],
+  ['16-boss-landing-desktop', 'landing', 1280, 720],
+  ['17-boss-warning-mobile', 'warning', 390, 844],
+  ['18-boss-drop-mobile', 'drop', 390, 844],
+  ['19-boss-landing-mobile', 'landing', 390, 844],
 ];
 const browser = await chromium.launch({ headless: true });
 const errors = [], reports = [];
 let stressSample;
 try {
   for (const [name, scene, width, height] of process.argv.includes('--stress-only') ? [] : shots) {
-    const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, isMobile: width < 900, hasTouch: width < 900, reducedMotion: 'reduce' });
+    const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, isMobile: width < 900, hasTouch: width < 900, reducedMotion: scene==='drop'?'no-preference':'reduce' });
     try {
       const page = await context.newPage();
       page.on('pageerror', err => errors.push(`${name}: ${err.message}`));

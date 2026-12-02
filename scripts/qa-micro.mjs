@@ -69,6 +69,19 @@ try {
   }
   results.push('Captured six advancing boss-combat frames through the real simulation');
 
+  await page.goto(new URL('?qaScene=warning&qaMotion', base).href);
+  await page.waitForFunction(() => document.querySelector('#game')?.dataset.qaReady === 'warning');
+  for(let frame=0;frame<6;frame++){
+    await page.screenshot({path:path.join(out,`landing-motion-${frame}.png`)});
+    await page.waitForTimeout(80);
+  }
+  await page.goto(base.href);
+  await page.waitForTimeout(140);
+  await page.screenshot({path:path.join(out,'wave-plate-slam.png')});
+  await page.waitForTimeout(1300);
+  await page.screenshot({path:path.join(out,'wave-plate-exit.png')});
+  results.push('Captured advancing warning/drop/landing and live wave plate entrance/exit');
+
   const samples = [];
   for (const viewport of [{ width: 1280, height: 720 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(viewport);

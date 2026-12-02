@@ -25,6 +25,8 @@ export class Pad {
   popTime = 0;
   charging = false;
   charge = 0;
+  muzzleAngle = 0;
+  muzzleSize = 1;
 
   constructor(definition: (typeof PAD_DEFINITIONS)[number]) {
     this.x = B.worldSize / 2 + definition.x;
@@ -45,5 +47,6 @@ export class Pad {
     this.recoil = this.shots = this.level = this.paid = this.depositClock = this.cooldown = this.flash = this.upgradeFx = 0;
     this.lockedUntilExit = this.occupied = this.depositing = false; this.angle = -Math.PI / 2;
     this.popTime = this.charge = 0; this.charging = false;
+    this.muzzleAngle = 0; this.muzzleSize = 1;
   }
 }

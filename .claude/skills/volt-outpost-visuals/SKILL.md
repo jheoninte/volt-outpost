@@ -10,6 +10,9 @@ description: >
 
 # VOLT OUTPOST — Visual Direction, Juice & Visual QA Skill
 
+## Latest material craft override (2026-12-03)
+
+Read `docs/material-craft.md` before applying older examples below. Preserve industrial slate/gunmetal/olive/amber surfaces, cached bevels and weathering, a persistent decalCanvas with light wave fading, distinct caliber FX and the 120-slot 15-second brass ring. Strong camera shake/50ms hit-stop is reserved for rail fire, turret evolution and boss landing; ordinary fire/deaths/core hits request no shake. Keep bosses rigid, with a 1-second floor warning plus 180ms drop, never paper squash. Cached frost overlays stay thin/translucent. Current local BGM is buffered MP3 per `docs/audio-buffer.md`, replacing earlier AAC wording. `qa:visual` covers 19 scenes including boss warning/drop/landing. Follow current user instructions over historical examples.
 ## Current visual identity (latest user revision)
 
 The user rejected the earlier generic neon/tactical look. Read `docs/art-direction.md` as the current art authority. It supersedes the palette and card-shape examples below: use the scrap-workshop identity, warm work-order cards with effect-specific mechanical drawings, an engineer hardhat/selection marker and a single contextual construction HUD. Keep authored `WorkshopArt` sprites and white masks cached; create material gradients and Path2D only during atlas initialization, never per combat frame. Preserve the interior form during the 60ms white hit overlay. Do not revert to flat icon-only cards or uniform lime outlines. The initial portrait camera span is 740 to keep side construction targets visible.

@@ -49,7 +49,7 @@ export class Sfx {
   }
   shot(): void {
     const now = this.context?.currentTime ?? 0; if (now - this.lastShot < B.audio.sameSoundCooldown) return;
-    this.lastShot = now; this.tone(150, 45, 0.055, 'square', 0.16);
+    this.lastShot = now; const pitch=.93+Math.random()*.14; this.tone(150*pitch, 45*pitch, 0.055, 'square', 0.16);
   }
   pickup(pitch: number): void {
     const now = this.context?.currentTime ?? 0; if (now - this.lastPickup < B.audio.sameSoundCooldown) return;

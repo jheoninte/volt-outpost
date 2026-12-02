@@ -6,7 +6,7 @@ function tone(hex: string, amount: number): string {
   const rgb=parseInt(hex.slice(1),16);
   return `rgb(${Math.min(255,Math.round((rgb>>16)*amount))},${Math.min(255,Math.round((rgb>>8&255)*amount))},${Math.min(255,Math.round((rgb&255)*amount))})`;
 }
-function shape(c: Ink, d: string, fill: string, stroke = '#10171b', width = 2): void {
+function shape(c: Ink, d: string, fill: string, stroke = '#090C12', width = 2): void {
   const p = new Path2D(d);
   if(width){c.save();c.translate(1,3);c.fillStyle=tone(fill,.42);c.fill(p);c.restore();}
   if(width){
@@ -14,9 +14,16 @@ function shape(c: Ink, d: string, fill: string, stroke = '#10171b', width = 2): 
     paint.addColorStop(0,tone(fill,1.35));paint.addColorStop(.28,tone(fill,1.12));paint.addColorStop(.52,fill);paint.addColorStop(1,tone(fill,.64));c.fillStyle=paint;
   } else c.fillStyle = fill;
   c.fill(p);
-  if (width) { c.strokeStyle = stroke; c.lineWidth = width; c.stroke(p); }
+  if (width) {
+    c.strokeStyle = stroke; c.lineWidth = width; c.stroke(p);
+    c.save();c.clip(p);c.translate(1,1);c.strokeStyle=tone(fill,1.5);c.lineWidth=1;c.stroke(p);c.restore();
+    c.save();c.clip(p);c.translate(-1,-1);c.strokeStyle=tone(fill,.45);c.lineWidth=1;c.stroke(p);c.restore();
+  }
 }
-function box(c: Ink, x: number, y: number, w: number, h: number, color: string): void { c.fillStyle = color; c.fillRect(x,y,w,h); }
+function box(c: Ink, x: number, y: number, w: number, h: number, color: string): void {
+  c.fillStyle = color; c.fillRect(x,y,w,h);
+  if(w>7&&h>7){c.fillStyle=tone(color,1.35);c.fillRect(x,y,w,1);c.fillRect(x,y,1,h);c.fillStyle='#090C1280';c.fillRect(x+w-1,y,1,h);c.fillRect(x,y+h-1,w,1);}
+}
 function disc(c: Ink, x: number, y: number, r: number, color: string, edge = '#10171b', line = 2): void {
   const paint=c.createRadialGradient(x-r*.33,y-r*.4,r*.08,x,y,r);
   paint.addColorStop(0,tone(color,1.35));paint.addColorStop(.45,color);paint.addColorStop(1,tone(color,.52));
@@ -40,6 +47,9 @@ export class WorkshopArt {
       else if(i===6) this.pad(c);
       else if(i>=8&&i<20) this.turret(c,Math.floor((i-8)/3),(i-8)%3);
       else if(i===20||i===21) this.bot(c,i===21);
+      if(i!==7&&i<22){
+        for(let j=0;j<5;j++){box(c,-13+(j*17+i*3)%26,-12+(j*11+i)%30,2+j%3,1,j%2?'#ddd4b477':'#090c1288');}
+      }
       c.restore();
     }
     // Four pre-tinted silhouettes retain the exact holes/edge shape of each enemy.
@@ -48,6 +58,25 @@ export class WorkshopArt {
       c.drawImage(this.image,(2+i)*CELL,0,CELL,CELL,x,y,CELL,CELL);
       c.save();c.beginPath();c.rect(x,y,CELL,CELL);c.clip();c.globalCompositeOperation='source-in';
       box(c,x,y,CELL,CELL,'#ffffff');c.restore();
+    }
+    for(let index=33;index<40;index++){
+      c.save();c.translate(index%8*CELL+64,Math.floor(index/8)*CELL+68);
+      if(index===33||index===34){
+        c.strokeStyle='#090c12';c.lineWidth=2;c.beginPath();c.moveTo(-17,-28);c.lineTo(-9,-12);c.lineTo(-14,-4);c.lineTo(0,6);c.lineTo(-3,22);c.moveTo(-9,-12);c.lineTo(6,-15);c.moveTo(0,6);c.lineTo(17,2);c.lineTo(23,13);c.stroke();
+        c.strokeStyle='#c58a514d';c.lineWidth=1;c.beginPath();c.moveTo(-15,-28);c.lineTo(-7,-12);c.lineTo(-12,-4);c.stroke();
+      }else if(index===35){
+        const ice=new Path2D('M-22 10 L-16-21 L-5-30 L3-11 L19-24 L25 6 L12 24 L-7 18Z');
+        c.fillStyle='#8ad7ed40';c.fill(ice);c.strokeStyle='#b8eaffaa';c.lineWidth=1;c.stroke(ice);
+        const facets=new Path2D('M-16-21 L-4 2 L19-24 M-4 2 L12 24 M-4 2 L-22 10');
+        c.strokeStyle='#c8f1ff99';c.lineWidth=1;c.stroke(facets);
+      }else if(index===36){
+        pipe(c,'M-26-6 L-17-17 L-11-10 L-2-23 M15-16 L26-8 L21 1 M-21 9 L-11 18 L-5 12 M7 22 L17 15 L14 7','#bceaff',1);
+      }else{
+        const v=index-37;
+        shape(c,`M0 ${-19-v*3} L4-6 L${16+v*2}-10 L7 1 L13 10 L2 6 L-5 17 L-6 4 L-18 3 L-7-4 L-12-14 L-2-7Z`,'#f4ae42','#c16a2e',1);
+        shape(c,'M0-11 L3-3 L9 0 L2 3 L-2 9 L-3 2 L-9-1 L-2-4Z','#fff2ca','#fff2ca',0);
+      }
+      c.restore();
     }
     // Boss running gear stays planted; only the separate armored hull reacts to impact.
     const chassisX=4*CELL,chassisY=3*CELL,hullX=5*CELL,hullY=3*CELL;
@@ -118,24 +147,24 @@ export class WorkshopArt {
   }
   private reactor(c: Ink): void {
     shape(c,'M-42-24 L-24-42 H24 L42-24 V26 L24 43 H-24 L-42 26Z','#0a141a');
-    shape(c,'M-40-30 L-24-46 H24 L40-30 V17 L24 33 H-24 L-40 17Z','#6b7c75');
+    shape(c,'M-40-30 L-24-46 H24 L40-30 V17 L24 33 H-24 L-40 17Z','#65705f');
     for(let i=0;i<4;i++){c.save();c.rotate(i*Math.PI/2);shape(c,'M-34-24 L-24-35 H-16 V-19 L-24-11 H-35Z','#c0b68f');box(c,-31,-25,5,14,'#d48a45');bolt(c,-27,-28);c.restore();}
-    disc(c,0,-7,28,'#273e44');disc(c,0,-9,22,'#0b242c');disc(c,0,-10,16,'#67d3c6');disc(c,-2,-13,9,'#d4f7ce');
+    disc(c,0,-7,28,'#273e44');disc(c,0,-9,22,'#0b242c');disc(c,0,-10,16,'#eab34b');disc(c,-2,-13,9,'#d4f7ce');
     box(c,-7,-35,14,7,'#e6d7a9');box(c,-10,19,20,5,'#17272b');
     for(let i=0;i<4;i++)box(c,-7+i*4,20,2,3,'#71e6c7');
   }
   private turret(c: Ink, kind: number, tier: number): void {
-    const trim=tier===2?'#f4bf68':tier===1?'#7acac6':'#b0b5a5';
+    const trim=tier===2?'#f4bf68':tier===1?'#cba051':'#b0b5a5';
     disc(c,0,5,27+tier*3,'#132127');disc(c,0,0,25+tier*3,'#526762');
-    shape(c,'M-21-18 L-12-27 H14 L23-16 V17 L12 23 H-13 L-23 13Z','#30494d');
-    shape(c,'M-18-20 L-9-27 H12 L20-16 V9 L9 17 H-11 L-20 9Z','#c2b894');
+    shape(c,'M-21-18 L-12-27 H14 L23-16 V17 L12 23 H-13 L-23 13Z','#4A5568');
+    shape(c,'M-18-20 L-9-27 H12 L20-16 V9 L9 17 H-11 L-20 9Z','#718096');
     if(tier>0){box(c,-23,-10,5,24,trim);box(c,18,-10,5,24,trim);}
     if(kind===0){
       pipe(c,'M-12 8 Q-38 20-34-8','#5b4932',10);
       for(let i=0;i<6;i++){c.save();c.translate(-31-i%2*2,-8+i*5);c.rotate(-.35);box(c,-5,-2,11,4,'#c9a25e');box(c,3,-2,4,4,'#f1c881');c.restore();}
       const barrels=tier===2?4:tier===1?2:1;
       for(let i=0;i<barrels;i++){const x=(i-(barrels-1)/2)*8;box(c,x-4,-46,8,35,'#11252e');box(c,x-3,-45,3,32,'#94aaa4');box(c,x-5,-47,10,7,'#263e47');box(c,x-3,-47,6,2,trim);}
-      shape(c,'M-16-18 L-12-26 H12 L17-16 V4 L9 13 H-10 L-17 4Z','#697f77');
+      shape(c,'M-16-18 L-12-26 H12 L17-16 V4 L9 13 H-10 L-17 4Z','#69735c');
       box(c,-13,-19,26,5,trim);box(c,-7,-10,14,16,'#354f53');box(c,-5,-7,10,4,'#e2c889');
     } else if(kind===1){
       pipe(c,'M-22 12 Q-44-5-22-20','#b66c43',4);

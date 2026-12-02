@@ -3,10 +3,10 @@ import { Game, CENTER as C } from '../systems/game';
 import { forceDraft } from './balanceTools';
 import { CARDS } from '../config/cards';
 
-export type VisualScene = 'entry' | 'combat' | 'evolution' | 'cards' | 'micro' | 'edges';
+export type VisualScene = 'entry' | 'combat' | 'evolution' | 'cards' | 'micro' | 'edges' | 'warning' | 'drop' | 'landing';
 export function visualSceneName(search: string): VisualScene | null {
   const name = new URLSearchParams(search).get('qaScene');
-  return name === 'entry' || name === 'combat' || name === 'evolution' || name === 'cards' || name === 'micro' || name === 'edges' ? name : null;
+  return name === 'entry' || name === 'combat' || name === 'evolution' || name === 'cards' || name === 'micro' || name === 'edges' || name==='warning' || name==='drop' || name==='landing' ? name : null;
 }
 export function visualRandom(): () => number {
   let seed = 1297;
@@ -20,7 +20,7 @@ export function prepareVisualScene(game: Game, scene: VisualScene): void {
     game.wave.phase = 'combat'; game.wave.spawned = 3;
     return;
   }
-  const evolved = scene === 'evolution' || scene === 'cards' || scene === 'micro' || scene === 'edges';
+  const evolved = scene !== 'combat';
   game.wave.number = evolved ? 5 : 3; game.wave.phase = 'combat';
   game.player.x = C + 20; game.player.y = C + 170;
   for (let i = 0; i < 5; i++) {
@@ -53,6 +53,12 @@ export function prepareVisualScene(game: Game, scene: VisualScene): void {
   game.text(C + 156, C - 52, '64', '#fbbf24', true, true);
   game.text(C - 160, C + 54, '24', '#ffffff', false, true);
   game.bannerTime = 0; game.shake = game.hitStop = game.evolutionSlow = 0;
+  if(scene!=='cards'){
+    // Accumulated state is explicitly a QA fixture, not evidence of an ordinary run's timing.
+    for(let i=0;i<60;i++)game.craft.scar(C-260+(i*97)%520,C-260+(i*149)%520,10+i%16,i%3===0?1:0);
+    const tank=game.enemies.items[2];tank.hp=tank.maxHp*.35;game.craft.leak(tank.x,tank.y);
+    game.enemies.items[4].slow=1;game.enemies.items[7].shock=.12;
+  }
   if (scene === 'micro') {
     game.coreHp = game.coreMax * .3;
     const boss = game.enemies.items[22];
@@ -74,6 +80,12 @@ export function prepareVisualScene(game: Game, scene: VisualScene): void {
       const enemy = game.enemies.items[i]; enemy.kind = 'tank';
       enemy.x = C + (i % 2 ? 650 : -650); enemy.y = C + (i < 2 ? -650 : 650);
     }
+  }
+  if(scene==='warning'||scene==='drop'||scene==='landing'){
+    const boss=game.enemies.items[22];boss.x=C+110;boss.y=C-130;boss.flash=0;boss.hp=boss.maxHp*.4;
+    boss.arrival=scene==='warning'?.55:scene==='drop'?.07:0;
+    game.coreHp=game.coreMax*.45;game.craft.leak(C+20,C-20);
+    if(scene==='landing'){game.microRing(boss.x,boss.y,150);const fx=game.microFx.items.find(f=>f.active&&f.kind===2)!;fx.life=.2;game.craft.scar(boss.x,boss.y,65);game.craft.leak(boss.x,boss.y);}
   }
   if (scene === 'cards') {
     forceDraft(game);

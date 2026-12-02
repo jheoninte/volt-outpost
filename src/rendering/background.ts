@@ -27,9 +27,9 @@ export class BackgroundCache {
     this.image = image;
     const ctx = image.getContext('2d') as Paint;
     const center = B.worldSize / 2;
-    ctx.fillStyle = '#12161F'; ctx.fillRect(0, 0, B.worldSize, B.worldSize);
+    ctx.fillStyle = '#151A22'; ctx.fillRect(0, 0, B.worldSize, B.worldSize);
     for (let y = 0; y < B.worldSize; y += 160) for (let x = 0; x < B.worldSize; x += 160) {
-      ctx.fillStyle = (x + y) % 320 ? '#131923' : '#141a24'; ctx.fillRect(x + 3, y + 3, 153, 153);
+      ctx.fillStyle = (x + y) % 320 ? '#1C232E' : '#19212A'; ctx.fillRect(x + 3, y + 3, 153, 153);
       ctx.fillStyle = '#202938'; ctx.fillRect(x + 5, y + 4, 148, 1);
       ctx.fillStyle = '#0b0f17'; ctx.fillRect(x + 155, y + 5, 2, 151);
       ctx.fillStyle = '#344052'; ctx.fillRect(x + 11, y + 11, 3, 3); ctx.fillRect(x + 145, y + 145, 3, 3);
@@ -37,7 +37,7 @@ export class BackgroundCache {
     ctx.strokeStyle = '#1D2432'; ctx.lineWidth = 1; ctx.beginPath();
     for (let p = 0; p <= B.worldSize; p += 40) { ctx.moveTo(p + .5, 0); ctx.lineTo(p + .5, B.worldSize); ctx.moveTo(0, p + .5); ctx.lineTo(B.worldSize, p + .5); }
     ctx.stroke();
-    ctx.fillStyle = '#1c272d'; ctx.fillRect(center - 350, center - 330, 700, 670);
+    ctx.fillStyle = '#222A30'; ctx.fillRect(center - 350, center - 330, 700, 670);
     ctx.strokeStyle = '#3d494a'; ctx.lineWidth = 2; ctx.strokeRect(center - 350, center - 330, 700, 670);
     ctx.strokeStyle = '#242f35'; ctx.lineWidth = 1;
     for (let i = -300; i <= 300; i += 100) { ctx.beginPath(); ctx.moveTo(center + i, center - 328); ctx.lineTo(center + i, center + 338); ctx.stroke(); }
@@ -81,6 +81,13 @@ export class BackgroundCache {
     ctx.strokeStyle='#63757535';ctx.lineWidth=2;
     ctx.beginPath();ctx.moveTo(center-290,center+325);ctx.lineTo(center-290,center+287);ctx.lineTo(center-195,center+287);ctx.stroke();
     ctx.fillStyle='#9a95664d';ctx.font='bold 30px Impact,sans-serif';ctx.textAlign='left';ctx.fillText('07',center+265,center+315);
+    // Seeded dust/grain is baked only once; it never consumes gameplay RNG.
+    let seed=917;
+    for(let i=0;i<14000;i++){
+      seed=Math.imul(seed,1664525)+1013904223|0;const x=(seed>>>0)%B.worldSize;
+      seed=Math.imul(seed,1664525)+1013904223|0;const y=(seed>>>0)%B.worldSize;
+      ctx.fillStyle=i%4?'#a6a6970b':'#090C121f';ctx.fillRect(x,y,i%13===0?4:1,1);
+    }
   }
   draw(ctx: CanvasRenderingContext2D): void { ctx.drawImage(this.image, 0, 0); }
 }

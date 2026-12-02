@@ -6,7 +6,7 @@ export const BALANCE = {
   bullet: { speed: 820, radius: 4, life: 0.65, capacity: 384 },
   enemy: { hp: 20, speed: 55, radius: 17, spawnDistance: 480, contactDamage: 9, contactInterval: 1, capacity: 160 },
   wave: { countdown: 3, firstCountdown: 0, openingBurst: 3, openingInterval: 0.35, baseCount: 8, countGrowth: 3.5, earlyHpGrowth: 1.18, lateHpGrowth: 1.22, lateHpStarts: 6, runnerStarts: 3, tankStarts: 4, bossEvery: 5, clearScrap: 10, clearScrapPerWave: 2, spawnRadius: 430, maxScaleWave: 100, extraSpawnSeconds: 3 },
-  boss: { targetSeconds: 22.5, referenceTurrets: 2, referenceLevel: 3, lateStarts: 10, lateHpMultiplier: 3.2 },
+  boss: { targetSeconds: 22.5, referenceTurrets: 2, referenceLevel: 3, lateStarts: 10, lateHpMultiplier: 3.2, arrivalSeconds: 1, dropSeconds: .18 },
   enemyTypes: {
     normal: { hp: 1, speed: 1, radius: 17, damage: 1, scrap: 3, color: '#c47653' },
     runner: { hp: 0.65, speed: 1.75, radius: 13, damage: 0.7, scrap: 3, color: '#e7ba64' },
@@ -24,14 +24,14 @@ export const BALANCE = {
   evolution: { thresholds: [3, 6], damageJump: 1.6, slowMotionSeconds: 0.15, timeScale: 0.25, color: '#ffdb83', gatlingBarrels: [1, 2, 4], explosiveEvery: 5, teslaChains: [2, 4, 6], teslaSlowCrit: [2, 2, 2.5], cryoSlow: [0.65, 0.5, 0.5], cryoRange: [0.8, 1.15, 1.25], freezeSeconds: 0.5, frostSeconds: 2, fieldTick: 0.25, railWidths: [12, 22, 32], knockback: 45, plasmaSeconds: 2.5, plasmaDps: 18, fieldCapacity: 64 },
   expansion: { initialHalfWidth: 360, halfWidthPerStage: 190, halfHeight: 380, waves: [3, 6], drillPerSecond: 1.5, drillCapacity: 60, drillCollectRadius: 55 },
   turret: {
-    gatling: { damage: 10, range: 310, cooldown: 0.3, color: '#d5fc73' },
-    tesla: { damage: 20, range: 260, cooldown: 0.95, color: '#8aa8ff' },
+    gatling: { damage: 10, range: 310, cooldown: 0.3, color: '#EAB308' },
+    tesla: { damage: 20, range: 260, cooldown: 0.95, color: '#38BDF8' },
     cryo: { damage: 5, range: 195, cooldown: 1.2, color: '#83ebee' },
     railgun: { damage: 48, range: 480, cooldown: 1.7, color: '#ffb98a' },
   },
   fx: { beamCapacity: 96, numberCapacity: 128, numberLife: 0.7, upgradeLife: 0.9 },
   micro: { capacity: 256, magnetAnticipation: .08, magnetPopSpeed: 110, intakeSeconds: .14, chargeSeconds: .25, buildSeconds: .48, impactSeconds: 2 / 60, multiWindow: .4, multiCount: 5, lookAhead: 40, warningHp: .35, cardExitSeconds: .15, bossSlamRadius: 110 },
-  polish: { decalCapacity: 160, decalHoldSeconds: 0, decalSeconds: 4, squashSeconds: 0.13, hitFlashSeconds: 0.06, bulletKnockbackSpeed: 85, bossHitStop: 0.05, evolutionHitStop: 0.05, recoilSeconds: 0.16, recoilPixels: 5, maxDpr: 2, canvasPixelBudget: 6000000, trailFrames: 4, trailCapacity: 1536, casingCapacity: 96, casingSeconds: 0.45, damageTextCooldown: 0.1, criticalPop: 1.4, coreDangerSeconds: 0.25 },
+  polish: { decalCapacity: 160, decalHoldSeconds: 0, decalSeconds: 4, squashSeconds: 0.13, hitFlashSeconds: 0.06, bulletKnockbackSpeed: 85, bossHitStop: 0.05, evolutionHitStop: 0.05, recoilSeconds: 0.16, recoilPixels: 5, maxDpr: 2, canvasPixelBudget: 6000000, trailFrames: 4, trailCapacity: 1536, casingCapacity: 120, casingSeconds: 15, damageTextCooldown: 0.1, criticalPop: 1.4, coreDangerSeconds: 0.25 },
   ads: { cooldownSeconds: 120, mockMilliseconds: 1000, scrapBoostSeconds: 180, shieldSeconds: 8, shieldThreshold: 0.3 },
   audio: { voiceLimit: 24, sameSoundCooldown: 0.05, teslaCooldown: 0.06, normalBpm: 128, bossBpm: 145, sampleRate: 44100, masterGain: 0.7, musicGain: 0.35, sfxGain: 0.8, musicCrossfadeSeconds: 1.5, draftLowpassHz: 600, openLowpassHz: 20000, filterCloseSeconds: 0.25, filterOpenSeconds: 0.2 },
 } as const;
@@ -39,17 +39,17 @@ export const BALANCE = {
 export type TurretKind = keyof typeof BALANCE.turret;
 export type PadKind = TurretKind | 'core' | 'weapon' | 'collector' | 'repair';
 export const PAD_DEFINITIONS: readonly { kind: PadKind; x: number; y: number; baseCost: number; label: string; symbol: string; color: string; unlockStage?: number; upgradeBaseCost?: number }[] = [
-  { kind: 'gatling', x: -110, y: 140, baseCost: 15, label: '개틀링', symbol: 'Ⅰ', color: '#d5fc73' },
-  { kind: 'gatling', x: 185, y: -145, baseCost: 15, label: '개틀링', symbol: 'Ⅰ', color: '#d5fc73' },
-  { kind: 'tesla', x: -190, y: -145, baseCost: 25, label: '테슬라', symbol: 'ϟ', color: '#a4b9ff' },
+  { kind: 'gatling', x: -110, y: 140, baseCost: 15, label: '개틀링', symbol: 'Ⅰ', color: '#EAB308' },
+  { kind: 'gatling', x: 185, y: -145, baseCost: 15, label: '개틀링', symbol: 'Ⅰ', color: '#EAB308' },
+  { kind: 'tesla', x: -190, y: -145, baseCost: 25, label: '테슬라', symbol: 'ϟ', color: '#38BDF8' },
   { kind: 'cryo', x: 185, y: 145, baseCost: 25, label: '냉각', symbol: '❄', color: '#83ebee' },
   { kind: 'railgun', x: 0, y: -265, baseCost: 40, label: '레일건', symbol: 'Ⅱ', color: '#ffb98a' },
   { kind: 'core', x: 0, y: 100, baseCost: 24, label: '코어 / 수리', symbol: '+', color: '#e3d88d' },
   { kind: 'weapon', x: 0, y: 255, baseCost: 22, label: '기체 무장', symbol: '↑', color: '#f3bc87' },
   { kind: 'collector', x: -300, y: 20, baseCost: 36, label: '수집 드론', symbol: '◇', color: '#88e6c4' },
   { kind: 'repair', x: 300, y: 20, baseCost: 42, label: '수리 드론', symbol: '+', color: '#a7e5d5' },
-  { kind: 'tesla', x: -480, y: -140, baseCost: 25, label: '외곽 테슬라', symbol: 'ϟ', color: '#a4b9ff', unlockStage: 1 },
-  { kind: 'gatling', x: -480, y: 140, baseCost: 15, label: '외곽 개틀링', symbol: 'Ⅰ', color: '#d5fc73', unlockStage: 1 },
+  { kind: 'tesla', x: -480, y: -140, baseCost: 25, label: '외곽 테슬라', symbol: 'ϟ', color: '#38BDF8', unlockStage: 1 },
+  { kind: 'gatling', x: -480, y: 140, baseCost: 15, label: '외곽 개틀링', symbol: 'Ⅰ', color: '#EAB308', unlockStage: 1 },
   { kind: 'railgun', x: 480, y: -140, baseCost: 40, label: '외곽 레일건', symbol: 'Ⅱ', color: '#ffb98a', unlockStage: 2 },
   { kind: 'cryo', x: 480, y: 140, baseCost: 25, label: '외곽 냉각', symbol: '❄', color: '#83ebee', unlockStage: 2 },
 ];

@@ -32,7 +32,7 @@ const overlayDescription = document.querySelector<HTMLElement>('#overlay-descrip
 const overlayLabel = document.querySelector<HTMLElement>('#overlay-label')!;
 const stressMode = import.meta.env.DEV && new URLSearchParams(window.location.search).get('qa') === 'juice';
 const qaScene = import.meta.env.DEV ? visualSceneName(window.location.search) : null;
-const animatedQa = import.meta.env.DEV && qaScene === 'micro' && new URLSearchParams(window.location.search).has('qaMotion');
+const animatedQa = import.meta.env.DEV && (qaScene === 'micro' || qaScene === 'warning') && new URLSearchParams(window.location.search).has('qaMotion');
 const game = new Game(qaScene ? visualRandom() : Math.random, !stressMode && !qaScene);
 if (import.meta.env.DEV && qaScene) prepareVisualScene(game, qaScene);
 const stress = stressMode ? new JuiceStress(game) : null;

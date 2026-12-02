@@ -40,3 +40,6 @@ footer{position:absolute;bottom:max(17px,env(safe-area-inset-bottom));left:26px;
 @media(prefers-reduced-motion:reduce){#wallet.intake-a,#wallet.intake-b{animation:none}#draft.draft-choosing .perk-card{opacity:.18}#draft.draft-choosing .perk-card.selected{opacity:1;outline:3px solid #fff}#draft.draft-choosing .perk-card.selected::after{display:none}}
 
 .ui-paused .perk-card,.ui-paused .perk-card::after{animation-play-state:paused!important}
+
+/* Industrial instruments: stable-width numerals, no external fonts. */
+.wallet-row,.wave-hud,.telemetry,.combo-label,.card-metric,#build-cost,.perk-badge{font-variant-numeric:tabular-nums;font-feature-settings:"tnum";letter-spacing:.045em;font-weight:800}.wallet-row strong,.stats strong,.wave-hud strong{font-family:Impact,"Arial Narrow",Consolas,monospace;letter-spacing:.04em}

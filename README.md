@@ -11,8 +11,8 @@ Poki를 목표로 개발하는 Vite + TypeScript + Canvas 기지 방어 타이�
 ```sh
 npm install
 npm run dev          # http://127.0.0.1:5173/ · 명시적 DEV MOCK 광고
-npm test             # 자동 검사 65개
-npm run qa:visual    # 개발 서버의 데스크톱/모바일 13종 결정적 캡처
+npm test             # 자동 검사 72개
+npm run qa:visual    # 개발 서버의 데스크톱/모바일 19종 결정적 캡처
 npm run qa:micro     # 카드 전환/일시정지 + 움직이는 보스/부하 장면 검사
 npm run qa:audio     # 실제 MP3 디코딩/믹서/필터/음소거 브라우저 검사
 npm run qa:balance   # 광고·치트 없는 10웨이브 자동 구매 경로 측정
@@ -22,7 +22,7 @@ npm run build:poki   # dist-poki/ · Poki SDK 로더 포함, 실제 호스트 �
 npm run build:pages  # dist-pages/ · GitHub Pages 경로, 일반 공개 플레이용
 ```
 
-현재 빌드는 제공 음악 포함 압축 전 약 2.83MB입니다. 준비된 `release/VOLT-OUTPOST-poki.zip`은 Inspector 검토용 로컬 패키지이며 업로드/심사 통과를 의미하지 않습니다. BGM 두 곡은 패키지의 로컬 MP3 파일이며, 효과음은 절차적으로 생성합니다. 원격 에셋·폰트·음악 호스팅 의존성은 없습니다. Poki 빌드는 공식 SDK를 외부에서 로드합니다.
+현재 빌드는 제공 음악 포함 압축 전 약 2.84MB입니다. 준비된 `release/VOLT-OUTPOST-poki.zip`은 Inspector 검토용 로컬 패키지이며 업로드/심사 통과를 의미하지 않습니다. BGM 두 곡은 패키지의 로컬 MP3 파일이며, 효과음은 절차적으로 생성합니다. 원격 에셋·폰트·음악 호스팅 의존성은 없습니다. Poki 빌드는 공식 SDK를 외부에서 로드합니다.
 
 ## 플레이
 
@@ -55,3 +55,5 @@ npm run build:pages  # dist-pages/ · GitHub Pages 경로, 일반 공개 플레�
 시각 폴리싱 스킬은 `.agents/skills/volt-outpost-visuals/SKILL.md`(Codex), `.claude/skills/volt-outpost-visuals/SKILL.md`(Claude Code)에 동일하게 저장했습니다. 최초 `npm run qa:visual:install` 후 개발 서버에서 `npm run qa:visual`을 실행하면 `.visual-qa/current/`에 스크린샷과 report.json이 생성됩니다. QA 씬 주소는 `/?qaScene=combat`, `/?qaScene=evolution`, `/?qaScene=cards`이며 개발 빌드에서만 동작합니다. 수정 전후 결함과 검사 조건은 [시각 QA 기록](docs/visual-qa.md)을 참고하세요.
 
 최신 아트는 **폐철 조립소** 방향입니다. 노란 안전모의 정비사, 탄띠/절연체/압력통/분리 레일이 다른 포탑, 기계 도해 작업지시서 카드와 문맥형 건설 HUD를 적용했습니다. [아트 기준·설치 스킬·독립 리뷰·검증 조건](docs/art-direction.md)을 참고하세요.
+
+최신 물성 폴리싱은 **슬레이트 철판/금속 베벨·파손 균열/검은 연기·보스 경고/낙하·120개 황동 탄피·톱니 번개·얼음 파쇄·레일 냉각 자국·누적 전장 흔적·인월드 계기와 스텐실 플레이트**입니다. 강한 흔들림은 레일 발사/진화/보스 착지로 제한합니다. [구현과 실제 검증 조건](docs/material-craft.md)을 참고하세요.
