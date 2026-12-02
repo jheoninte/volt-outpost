@@ -32,6 +32,7 @@ const overlayDescription = document.querySelector<HTMLElement>('#overlay-descrip
 const overlayLabel = document.querySelector<HTMLElement>('#overlay-label')!;
 const stressMode = import.meta.env.DEV && new URLSearchParams(window.location.search).get('qa') === 'juice';
 const qaScene = import.meta.env.DEV ? visualSceneName(window.location.search) : null;
+const animatedQa = import.meta.env.DEV && qaScene === 'micro' && new URLSearchParams(window.location.search).has('qaMotion');
 const game = new Game(qaScene ? visualRandom() : Math.random, !stressMode && !qaScene);
 if (import.meta.env.DEV && qaScene) prepareVisualScene(game, qaScene);
 const stress = stressMode ? new JuiceStress(game) : null;
@@ -61,6 +62,9 @@ const buildAction = document.querySelector<HTMLElement>('#build-action')!;
 const buildFill = document.querySelector<HTMLElement>('#build-fill')!;
 let muted = false, draftRevision = -1, draftWasOpen = false;
 let shots = 0, pickups = 0, teslas = 0, evolutions = 0, waves = 0;
+let deposits = 0, purchases = 0, earnedAtHud = 0, walletPulseParity = false;
+let selectedSlot = -1, selectedRevision = -1, selectionTime = 0;
+let uiSuspended = false;
 const cardButtons: HTMLButtonElement[] = [];
 for (let slot = 0; slot < 3; slot++) {
   const button = document.createElement('button'); button.className = 'perk-card';
@@ -73,11 +77,15 @@ for (const card of CARDS) {
   badge.hidden = true; perkBadges.push(badge); perkList.append(badge);
 }
 function syncActivity(): void {
+  const suspended = adBlocked || paused || document.hidden;
+  if (suspended !== uiSuspended) {
+    uiSuspended = suspended; document.body.classList.toggle('ui-paused', suspended);
+  }
   const playing = !initializing && !adBlocked && !paused && !game.gameOver && !game.draft.active;
   sdk?.setPlaying(playing); sfx.setBlocked(adBlocked || paused || game.gameOver || initializing || document.hidden);
 }
 function updateAdButtons(): void {
-  const available = !!sdk?.ready && sdk.mode !== 'offline' && !adBlocked && !initializing;
+  const available = !!sdk?.ready && sdk.mode !== 'offline' && !adBlocked && !initializing && selectedSlot < 0;
   const suffix = sdk?.mode === 'mock' ? 'DEV MOCK' : 'Ad';
   reroll.disabled = !available || game.draft.rerolls >= 1;
   reroll.textContent = `↻ REROLL · ${suffix}`;
@@ -92,7 +100,7 @@ function reportAd(result: AdResult): boolean {
   game.notify(result === 'cancelled' ? '광고 취소 · 보상이 지급되지 않았습니다' : '광고를 이용할 수 없습니다'); return false;
 }
 async function reward(action: 'reroll' | 'all' | 'scrap' | 'shield'): Promise<void> {
-  if (!sdk || adBlocked || initializing || paused || game.gameOver) return;
+  if (!sdk || adBlocked || initializing || paused || game.gameOver || selectedSlot >= 0) return;
   if (action === 'reroll' && (!game.draft.active || game.draft.rerolls >= 1)) return;
   if (action === 'all' && (!game.draft.active || !game.wave.isBoss)) return;
   if (action === 'scrap' && game.scrapBoost > 0) return;
@@ -131,10 +139,23 @@ function refreshDraft(): void {
   draftWasOpen = open; updateAdButtons(); syncActivity();
 }
 function chooseCard(slot: number): void {
-  if (paused || adBlocked || initializing || !game.draft.active) return;
+  if (paused || adBlocked || initializing || !game.draft.active || selectedSlot >= 0) return;
+  selectedSlot = slot; selectedRevision = game.draft.revision; selectionTime = B.micro.cardExitSeconds;
+  draftModal.classList.add('draft-choosing');
+  for (let i = 0; i < cardButtons.length; i++) {
+    cardButtons[i].classList.toggle('selected', i === slot); cardButtons[i].disabled = true;
+  }
+  input.clear(); accumulator = 0; sfx.card(); updateAdButtons();
+}
+function finishCardChoice(): void {
+  const slot = selectedSlot;
+  selectedSlot = -1; selectionTime = 0;
+  draftModal.classList.remove('draft-choosing');
+  for (const button of cardButtons) { button.classList.remove('selected'); button.disabled = false; }
+  if (!game.draft.active || game.draft.revision !== selectedRevision) { refreshDraft(); return; }
   const bossDraft = game.wave.isBoss;
   if (!game.chooseCard(slot)) return;
-  sfx.card(); input.clear(); accumulator = 0; previousTime = performance.now();
+  input.clear(); accumulator = 0; previousTime = performance.now();
   refreshDraft(); updateHud(); canvas.focus({ preventScroll: true });
   if (bossDraft) void sdk.commercial();
 }
@@ -142,6 +163,7 @@ window.addEventListener('keydown', event => {
   void sfx.unlock();
   if (event.code === 'Tab' && game.draft.active && !paused && !adBlocked) {
     event.preventDefault();
+    if (selectedSlot >= 0) return;
     const focusables = cardButtons.concat(reroll.disabled ? [] : [reroll], takeAll.hidden || takeAll.disabled ? [] : [takeAll]);
     const index = focusables.indexOf(document.activeElement as HTMLButtonElement);
     focusables[(index + (event.shiftKey ? focusables.length - 1 : 1) + focusables.length) % focusables.length].focus();
@@ -159,7 +181,7 @@ let paused = false, hudTimer = 0, accumulator = 0, previousTime = 0;
 const input = new Input(canvas, () => setPaused(!paused));
 const view = createRenderer(canvas, ctx, game, input);
 window.addEventListener('resize', view.resize); view.resize();
-const debug = import.meta.env.DEV ? new BalanceDebug(game, () => !adBlocked && !initializing, resume => {
+const debug = import.meta.env.DEV ? new BalanceDebug(game, () => !adBlocked && !initializing && selectedSlot < 0, resume => {
   input.clear(); accumulator = 0; previousTime = performance.now();
   if (resume) {
     overlayTitle.textContent = '잠시 정지'; overlayLabel.textContent = 'SYSTEM STANDBY';
@@ -185,7 +207,7 @@ resumeButton.addEventListener('click', () => {
   if (adBlocked || initializing) return;
   if (game.gameOver) {
     game.reset(); view.resetCamera(); hudTimer = 0;
-    shots = pickups = teslas = evolutions = waves = 0;
+    shots = pickups = teslas = evolutions = waves = deposits = purchases = earnedAtHud = 0;
     overlayTitle.textContent = '잠시 정지'; overlayLabel.textContent = 'SYSTEM STANDBY';
     overlayDescription.textContent = '준비되면 전투를 계속하세요.'; resumeButton.textContent = '전투 계속하기 →';
   }
@@ -217,6 +239,12 @@ function updateHud(): void {
   killsText.textContent = String(game.kills).padStart(3, '0');
   timeText.textContent = `${String(Math.floor(game.elapsed / 60)).padStart(2, '0')}:${String(Math.floor(game.elapsed % 60)).padStart(2, '0')}`;
   walletText.textContent = String(game.wallet);
+  if (game.earned > earnedAtHud) {
+    walletPulseParity = !walletPulseParity;
+    walletText.classList.toggle('intake-a', walletPulseParity);
+    walletText.classList.toggle('intake-b', !walletPulseParity);
+  }
+  earnedAtHud = game.earned;
   let drones = 0; for (const drone of game.drones.items) if (drone.active) drones++;
   botsText.textContent = String(drones).padStart(2, '0');
   waveText.textContent = `WAVE ${String(game.wave.number).padStart(2, '0')}${game.wave.isBoss ? ' / BOSS' : ''}`;
@@ -240,7 +268,11 @@ function frame(now: number): void {
   const frameStarted = metrics ? performance.now() : 0;
   const actualDelta = Math.max(0, (now - previousTime) / 1000);
   const delta = Math.min(B.maxFrameDt, actualDelta); previousTime = now;
-  if (!initializing && !adBlocked && !paused && !game.draft.active && !qaScene) {
+  if (selectedSlot >= 0 && !initializing && !adBlocked && !paused && !document.hidden) {
+    selectionTime -= delta;
+    if (selectionTime <= 1e-9) finishCardChoice();
+  }
+  if (!initializing && !adBlocked && !paused && !game.draft.active && (!qaScene || animatedQa)) {
     const stopped = game.hitStop > 0;
     game.hitStop = Math.max(0, game.hitStop - delta);
     const timeScale = game.evolutionSlow > 0 ? B.evolution.timeScale : 1;
@@ -269,11 +301,13 @@ function frame(now: number): void {
     if (game.teslaSerial !== teslas) { sfx.tesla(); teslas = game.teslaSerial; }
     if (game.evolutionSerial !== evolutions) { sfx.evolution(); evolutions = game.evolutionSerial; }
     if (game.waveSerial !== waves) { sfx.wave(); waves = game.waveSerial; }
+    if (game.depositSerial !== deposits) { sfx.buildTick(game.depositProgress); deposits = game.depositSerial; }
+    if (game.purchases !== purchases) { sfx.buildComplete(); purchases = game.purchases; }
   }
   syncActivity();
   sfx.music(!paused && !adBlocked && !initializing && !game.gameOver, game.wave.isBoss && game.wave.phase === 'combat', game.draft.active);
   debug?.update(delta);
-  view.render(paused, qaScene || adBlocked || initializing ? 0 : delta);
+  view.render(paused, (qaScene && !animatedQa) || adBlocked || initializing ? 0 : delta);
   if (import.meta.env.DEV && qaScene && !initializing && canvas.dataset.qaReady !== qaScene) {
     refreshDraft(); canvas.dataset.qaReady = qaScene;
   }

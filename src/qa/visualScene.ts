@@ -3,10 +3,10 @@ import { Game, CENTER as C } from '../systems/game';
 import { forceDraft } from './balanceTools';
 import { CARDS } from '../config/cards';
 
-export type VisualScene = 'entry' | 'combat' | 'evolution' | 'cards';
+export type VisualScene = 'entry' | 'combat' | 'evolution' | 'cards' | 'micro' | 'edges';
 export function visualSceneName(search: string): VisualScene | null {
   const name = new URLSearchParams(search).get('qaScene');
-  return name === 'entry' || name === 'combat' || name === 'evolution' || name === 'cards' ? name : null;
+  return name === 'entry' || name === 'combat' || name === 'evolution' || name === 'cards' || name === 'micro' || name === 'edges' ? name : null;
 }
 export function visualRandom(): () => number {
   let seed = 1297;
@@ -20,7 +20,7 @@ export function prepareVisualScene(game: Game, scene: VisualScene): void {
     game.wave.phase = 'combat'; game.wave.spawned = 3;
     return;
   }
-  const evolved = scene === 'evolution' || scene === 'cards';
+  const evolved = scene === 'evolution' || scene === 'cards' || scene === 'micro' || scene === 'edges';
   game.wave.number = evolved ? 5 : 3; game.wave.phase = 'combat';
   game.player.x = C + 20; game.player.y = C + 170;
   for (let i = 0; i < 5; i++) {
@@ -53,6 +53,28 @@ export function prepareVisualScene(game: Game, scene: VisualScene): void {
   game.text(C + 156, C - 52, '64', '#fbbf24', true, true);
   game.text(C - 160, C + 54, '24', '#ffffff', false, true);
   game.bannerTime = 0; game.shake = game.hitStop = game.evolutionSlow = 0;
+  if (scene === 'micro') {
+    game.coreHp = game.coreMax * .3;
+    const boss = game.enemies.items[22];
+    boss.x = C + 60; boss.y = C - 90; boss.charging = true; boss.charge = .125;
+    boss.aimX = boss.aimY = C; boss.joltX = 2; boss.joltY = -1; boss.flash = .04;
+    const rail = game.pads.find(pad => pad.kind === 'railgun')!;
+    rail.level = 3; rail.charging = true; rail.charge = .12; rail.angle = -Math.PI / 2;
+    game.pads[0].popTime = .25;
+    game.player.intake = .1; game.player.lowerAngle = .2; game.player.leanX = 3;
+    const fx = game.microFx.acquire()!;
+    fx.kind = 1; fx.x = C + 55; fx.y = C + 82; fx.life = fx.maxLife = .12; fx.size = 3;
+    game.microRing(C - 160, C + 60, 65);
+  }
+  if (scene === 'edges') {
+    game.expansionStage = 2;
+    for (const drill of game.drills) drill.stored = B.expansion.drillCapacity;
+    const boss = game.enemies.items[22]; boss.x = C + 600; boss.y = C - 640;
+    for (let i = 0; i < 4; i++) {
+      const enemy = game.enemies.items[i]; enemy.kind = 'tank';
+      enemy.x = C + (i % 2 ? 650 : -650); enemy.y = C + (i < 2 ? -650 : 650);
+    }
+  }
   if (scene === 'cards') {
     forceDraft(game);
     // One valid card per rarity makes the visual comparison cover all treatments.

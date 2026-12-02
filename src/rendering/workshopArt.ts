@@ -28,7 +28,7 @@ function wear(c: Ink): void { box(c,-17,-13,7,1,'#e8dfbd');box(c,15,12,4,2,'#282
 
 /** Authored mechanical illustrations, rasterized once; no vector construction in combat loops. */
 export class WorkshopArt {
-  readonly image: Surface = surface(1024,512);
+  readonly image: Surface = surface(1024,640);
   private readonly cards = new Map<string,string>();
   constructor() {
     const c=this.image.getContext('2d') as Ink;
@@ -46,6 +46,17 @@ export class WorkshopArt {
     for(let i=0;i<4;i++) {
       const x=(24+i)%8*CELL,y=Math.floor((24+i)/8)*CELL;
       c.drawImage(this.image,(2+i)*CELL,0,CELL,CELL,x,y,CELL,CELL);
+      c.save();c.beginPath();c.rect(x,y,CELL,CELL);c.clip();c.globalCompositeOperation='source-in';
+      box(c,x,y,CELL,CELL,'#ffffff');c.restore();
+    }
+    // Boss running gear stays planted; only the separate armored hull reacts to impact.
+    const chassisX=4*CELL,chassisY=3*CELL,hullX=5*CELL,hullY=3*CELL;
+    c.drawImage(this.image,5*CELL,0,CELL,CELL,chassisX,chassisY,CELL,CELL);
+    c.clearRect(chassisX+32,chassisY+24,64,88);
+    c.drawImage(this.image,5*CELL+32,24,64,88,hullX+32,hullY+24,64,88);
+    for (const index of [30,32]) {
+      const x=index%8*CELL,y=Math.floor(index/8)*CELL;
+      c.drawImage(this.image,index===30?hullX:0,index===30?hullY:0,CELL,CELL,x,y,CELL,CELL);
       c.save();c.beginPath();c.rect(x,y,CELL,CELL);c.clip();c.globalCompositeOperation='source-in';
       box(c,x,y,CELL,CELL,'#ffffff');c.restore();
     }

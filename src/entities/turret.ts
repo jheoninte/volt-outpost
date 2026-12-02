@@ -1,6 +1,7 @@
 import { BALANCE as B, evolutionTier, type RunModifiers } from '../config/balance';
 import type { Pad } from './pad';
 import { workshopArt } from '../rendering/workshopArt';
+import { buildPopScale } from '../core/microJuice';
 
 export function turretRange(pad: Pad, modifiers: RunModifiers): number {
   const tier = evolutionTier(pad.level);
@@ -14,11 +15,10 @@ export function drawTurret(ctx: CanvasRenderingContext2D, pad: Pad, time: number
   const phase = 1 - pad.recoil / B.polish.recoilSeconds;
   const recoil = pad.recoil > 0 ? Math.cos(phase * Math.PI * 1.75) * Math.exp(-phase * 3.5) * B.polish.recoilPixels : 0;
   ctx.save();
-  if (!reducedMotion && pad.upgradeFx > 0) {
-    const progress = 1 - pad.upgradeFx / B.fx.upgradeLife;
-    ctx.translate(0, -Math.sin(progress * Math.PI) * 12);
-    const bounce = 1 + Math.sin(progress * Math.PI * 3) * (1-progress) * .12;
-    ctx.scale(bounce,bounce);
+  if (!reducedMotion && pad.popTime > 0) {
+    const progress = 1 - pad.popTime / B.micro.buildSeconds;
+    ctx.translate(0, -Math.sin(progress * Math.PI) * 8);
+    const pop = buildPopScale(progress); ctx.scale(pop,pop);
   }
   if (pad.kind !== 'tesla') ctx.rotate(pad.angle + Math.PI / 2);
   workshopArt().draw(ctx,8+kind*3+tier,0,recoil,100+tier*4);

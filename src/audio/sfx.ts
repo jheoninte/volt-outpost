@@ -13,6 +13,8 @@ export class Sfx {
   private lastCard = -1;
   private lastEvolution = -1;
   private lastWave = -1;
+  private lastBuildTick = -1;
+  private lastBuildChord = -1;
   private readonly bgm: Music;
   constructor(report?: MusicReport, createAudio?: () => HTMLAudioElement) { this.bgm = new Music(report, createAudio); }
 
@@ -71,6 +73,21 @@ export class Sfx {
   evolution(): void { const now = this.context?.currentTime ?? 0; if (now - this.lastEvolution < 0.1) return; this.lastEvolution = now; for (let i = 0; i < 4; i++) this.tone(330 * 2 ** (i / 3), 440 * 2 ** (i / 3), 0.22, 'triangle', 0.45, i * 0.07); }
   card(): void { const now = this.context?.currentTime ?? 0; if (now - this.lastCard < B.audio.sameSoundCooldown) return; this.lastCard = now; this.tone(660, 990, 0.12, 'sine', 0.5); this.tone(990, 1320, 0.18, 'triangle', 0.35, 0.08); }
   wave(): void { const now = this.context?.currentTime ?? 0; if (now - this.lastWave < B.audio.sameSoundCooldown) return; this.lastWave = now; this.tone(220, 440, 0.18, 'triangle', 0.3); }
+  buildTick(progress: number): void {
+    const now = this.context?.currentTime ?? 0;
+    if (now - this.lastBuildTick < .05) return;
+    this.lastBuildTick = now;
+    const hz = 280 * 2 ** (Math.max(0, Math.min(1, progress)) * 1.8);
+    this.tone(hz, hz * 1.12, .045, 'triangle', .17);
+  }
+  buildComplete(): void {
+    const now = this.context?.currentTime ?? 0;
+    if (now - this.lastBuildChord < .15) return;
+    this.lastBuildChord = now;
+    this.tone(523.25, 523.25, .21, 'triangle', .23);
+    this.tone(659.25, 659.25, .23, 'triangle', .18);
+    this.tone(783.99, 783.99, .26, 'sine', .22);
+  }
   music(active: boolean, boss: boolean, draft = false): void {
     this.bgm.setState(active, boss, draft);
   }

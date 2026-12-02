@@ -5,18 +5,19 @@ import { turretRange } from '../entities/turret';
 import { CARDS, type CardCondition } from '../config/cards';
 import { CardDraft } from './cardDraft';
 import { WaveDirector } from './waveDirector';
+import { shortestAngle } from '../core/microJuice';
 
 export const CENTER = B.worldSize / 2;
 export class Game {
-  readonly enemies = new ObjectPool(B.enemy.capacity, () => ({ active: false, x: 0, y: 0, hp: 0, flash: 0, squash: 0, hitAngle: 0, damageTextClock: 0, knockX: 0, knockY: 0, attack: 0, phase: 0, slow: 0, slowFactor: 1, freeze: 0, hitMark: 0, kind: 'normal' as EnemyKind, maxHp: B.enemy.hp as number, radius: B.enemy.radius as number, speed: B.enemy.speed as number, contactDamage: B.enemy.contactDamage as number }));
+  readonly enemies = new ObjectPool(B.enemy.capacity, () => ({ active: false, x: 0, y: 0, hp: 0, flash: 0, squash: 0, hitAngle: 0, damageTextClock: 0, knockX: 0, knockY: 0, joltX: 0, joltY: 0, joltVX: 0, joltVY: 0, charging: false, charge: 0, aimX: 0, aimY: 0, attack: 0, phase: 0, slow: 0, slowFactor: 1, freeze: 0, hitMark: 0, kind: 'normal' as EnemyKind, maxHp: B.enemy.hp as number, radius: B.enemy.radius as number, speed: B.enemy.speed as number, contactDamage: B.enemy.contactDamage as number }));
   readonly bullets = new ObjectPool(B.bullet.capacity, () => ({ active: false, x: 0, y: 0, previousX: 0, previousY: 0, vx: 0, vy: 0, life: 0, damage: 0, splash: false, critical: false, color: '', pierce: 0, hitMask: new Uint8Array(B.enemy.capacity) }));
   readonly particles = new ObjectPool(B.particle.capacity, () => ({ active: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, maxLife: 1, color: '', size: 0 }));
-  readonly scraps = new ObjectPool(B.scrap.capacity, () => ({ active: false, x: 0, y: 0, vx: 0, vy: 0, age: 0, value: 0, grade: 0, speed: 0, claimedBy: -1, generation: 0 }));
+  readonly scraps = new ObjectPool(B.scrap.capacity, () => ({ active: false, x: 0, y: 0, vx: 0, vy: 0, age: 0, value: 0, grade: 0, speed: 0, magnetAge: 0, claimedBy: -1, generation: 0 }));
   readonly numbers = new ObjectPool(B.fx.numberCapacity, () => ({ active: false, x: 0, y: 0, life: 0, text: '', color: '', pop: 1, damage: false }));
   readonly beams = new ObjectPool(B.fx.beamCapacity, () => ({ active: false, x: 0, y: 0, endX: 0, endY: 0, life: 0, maxLife: 0, color: '', width: 0, pulse: false, radius: 0 }));
   readonly drones = new ObjectPool(B.drone.capacityPerKind * 2, () => ({ active: false, x: CENTER, y: CENTER, repair: false, target: -1, targetGeneration: 0, cargo: 0, pieces: 0, phase: 0 }));
   readonly pads = PAD_DEFINITIONS.map(definition => new Pad(definition));
-  readonly player = { x: CENTER, y: CENTER + 140, angle: -Math.PI / 2, cooldown: 0, recoil: 0, muzzle: 0, stride: 0 };
+  readonly player = { x: CENTER, y: CENTER + 140, angle: -Math.PI / 2, cooldown: 0, recoil: 0, muzzle: 0, stride: 0, vx: 0, vy: 0, lowerAngle: -Math.PI / 2, leanX: 0, leanY: 0, intake: 0, dustClock: 0 };
   coreHp: number = B.core.hp;
   coreMax: number = B.core.hp;
   wallet: number = B.economy.startingScrap;
@@ -31,6 +32,13 @@ export class Game {
   readonly decals = new ObjectPool(B.polish.decalCapacity, () => ({ active: false, x: 0, y: 0, life: 0, radius: 0, angle: 0 }));
   readonly trails = new ObjectPool(B.polish.trailCapacity, () => ({ active: false, x: 0, y: 0, endX: 0, endY: 0, life: 0, color: '', width: 0, tint: 0 }));
   readonly casings = new ObjectPool(B.polish.casingCapacity, () => ({ active: false, x: 0, y: 0, vx: 0, vy: 0, angle: 0, spin: 0, life: 0 }));
+  readonly microFx = new ObjectPool(B.micro.capacity, () => ({ active: false, fresh: true, kind: 0, x: 0, y: 0, startX: 0, startY: 0, endX: 0, endY: 0, life: 0, maxLife: 0, size: 0, angle: 0 }));
+  depositSerial = 0;
+  depositProgress = 0;
+  private warningClock = 0;
+  private readonly killTimes = new Float64Array(B.micro.multiCount).fill(-Infinity);
+  private killCursor = 0;
+  private lastMulti = -Infinity;
   coreDanger = 0;
   shakeAngle = 0;
   hitStop = 0;
@@ -85,15 +93,17 @@ export class Game {
 
   reset(): void {
     this.enemies.clear(); this.bullets.clear(); this.particles.clear(); this.scraps.clear();
-    this.numbers.clear(); this.beams.clear(); this.drones.clear(); this.fields.clear(); this.decals.clear(); this.trails.clear(); this.casings.clear(); this.coreDanger = this.shakeAngle = 0; this.wave.reset(); this.draft.reset();
+    this.numbers.clear(); this.beams.clear(); this.drones.clear(); this.fields.clear(); this.decals.clear(); this.trails.clear(); this.casings.clear(); this.microFx.clear(); this.coreDanger = this.shakeAngle = 0; this.wave.reset(); this.draft.reset();
     this.hitStop = this.scrapBoost = this.shield = this.bossSerial = 0; this.shieldUsed = false;
     for (const pad of this.pads) pad.reset();
-    Object.assign(this.player, { x: CENTER, y: CENTER + 140, angle: -Math.PI / 2, cooldown: 0, recoil: 0, muzzle: 0, stride: 0 });
+    Object.assign(this.player, { x: CENTER, y: CENTER + 140, angle: -Math.PI / 2, cooldown: 0, recoil: 0, muzzle: 0, stride: 0, vx: 0, vy: 0, lowerAngle: -Math.PI / 2, leanX: 0, leanY: 0, intake: 0, dustClock: 0 });
     this.coreHp = this.coreMax = B.core.hp; this.wallet = B.economy.startingScrap;
     this.earned = this.spent = this.overflowScrap = this.kills = this.elapsed = this.shake = this.weaponLevel = 0;
     this.combo = this.comboTimer = this.fever = this.feverActivations = this.builtCount = this.bannerTime = this.hitSequence = 0;
     this.banner = ''; this.gameOver = false; this.purchases = this.lastPurchaseAt = 0;
     this.expansionStage = this.evolutionSlow = this.evolutionSerial = this.shotSerial = this.teslaSerial = this.pickupSerial = this.pickupPitch = this.waveSerial = this.rewardRemainder = this.deathCount = 0;
+    this.depositSerial = this.depositProgress = this.warningClock = this.killCursor = 0;
+    this.killTimes.fill(-Infinity); this.lastMulti = -Infinity;
     for (const drill of this.drills) drill.stored = 0;
   }
 
@@ -133,6 +143,7 @@ export class Game {
     const stats = B.enemyTypes[kind];
     e.kind = kind; e.hp = e.maxHp = kind === 'boss' ? bossHp(this.wave.number) : (this.wavesEnabled ? this.wave.hp : B.enemy.hp) * stats.hp;
     e.radius = stats.radius; e.speed = B.enemy.speed * stats.speed; e.contactDamage = B.enemy.contactDamage * stats.damage;
+    e.joltX = e.joltY = e.joltVX = e.joltVY = e.charge = 0; e.charging = false; e.aimX = e.aimY = CENTER;
     e.damageTextClock = e.hitAngle = e.flash = e.squash = e.knockX = e.knockY = e.attack = e.slow = e.freeze = e.hitMark = 0; e.slowFactor = 1; e.phase = this.random() * 6.28;
     // A reused enemy slot is a new target for every still-flying piercing bullet.
     const index = this.enemies.items.indexOf(e);
@@ -175,6 +186,7 @@ export class Game {
   }
 
   private finishWave(): void {
+    for (const pad of this.pads) { pad.charging = false; pad.charge = 0; }
     this.grantScrap(B.wave.clearScrap + this.wave.number * B.wave.clearScrapPerWave);
     const stage = this.wave.number >= B.expansion.waves[1] ? 2 : this.wave.number >= B.expansion.waves[0] ? 1 : 0;
     if (stage > this.expansionStage) {
@@ -196,14 +208,24 @@ export class Game {
       }
       const a = this.random() * Math.PI * 2, speed = B.scrap.scatterSpeed * (0.4 + this.random() * 0.6);
       s.x = x; s.y = y; s.vx = Math.cos(a) * speed; s.vy = Math.sin(a) * speed;
-      s.age = s.speed = 0; s.value = value; s.grade = grade; s.claimedBy = -1; s.generation++;
+      s.age = s.speed = s.magnetAge = 0; s.value = value; s.grade = grade; s.claimedBy = -1; s.generation++;
     }
   }
 
-  damageEnemy(e: (typeof this.enemies.items)[number], damage: number, critical = false, sourceX = e.x, sourceY = e.y): void {
+  damageEnemy(e: (typeof this.enemies.items)[number], damage: number, critical = false, sourceX = e.x, sourceY = e.y, impactX = NaN, impactY = NaN): void {
     if (!e.active) return;
-    e.hp -= damage; e.flash = B.polish.hitFlashSeconds; e.squash = B.polish.squashSeconds;
+    e.hp -= damage; e.flash = B.polish.hitFlashSeconds; e.squash = 0;
     if (sourceX !== e.x || sourceY !== e.y) e.hitAngle = Math.atan2(e.y - sourceY, e.x - sourceX);
+    const impulse = e.kind === 'boss' ? 55 : e.kind === 'tank' ? 70 : 90;
+    e.joltVX = Math.max(-120, Math.min(120, e.joltVX + Math.cos(e.hitAngle) * impulse));
+    e.joltVY = Math.max(-120, Math.min(120, e.joltVY + Math.sin(e.hitAngle) * impulse));
+    const hit = this.microFx.acquire();
+    if (hit) {
+      hit.fresh = true; hit.kind = 0;
+      hit.x = Number.isFinite(impactX) ? impactX : e.x - Math.cos(e.hitAngle) * e.radius;
+      hit.y = Number.isFinite(impactY) ? impactY : e.y - Math.sin(e.hitAngle) * e.radius;
+      hit.angle = e.hitAngle; hit.life = hit.maxLife = B.micro.impactSeconds; hit.size = critical ? 8 : 5;
+    }
     if (e.damageTextClock <= 0 || critical) {
       this.text(e.x + Math.sin(e.phase + this.elapsed * 17) * 10, e.y - e.radius - 5, String(Math.ceil(damage)), critical ? '#ffc369' : '#ffffff', critical, true);
       e.damageTextClock = B.polish.damageTextCooldown;
@@ -218,7 +240,7 @@ export class Game {
       if (this.deathCount < B.enemy.capacity) {
         this.deathX[this.deathCount] = e.x; this.deathY[this.deathCount] = e.y; this.deathSlow[this.deathCount++] = Number(e.slow > 0 || e.freeze > 0);
       }
-      this.burst(e.x, e.y, '#fb9169', 10); this.shake = Math.max(this.shake, 1.6);
+      this.directionalDebris(e.x, e.y, e.hitAngle); this.recordKill(e.x, e.y); this.shake = Math.max(this.shake, 1.6);
     }
   }
 
@@ -255,6 +277,7 @@ export class Game {
         particle.life = particle.maxLife = .22; particle.size = 2;
         particle.color = i === 0 ? SCRAP_GRADES[s.grade].palette.core : SCRAP_GRADES[s.grade].palette.trail;
       }
+      this.player.intake = B.micro.intakeSeconds;
       this.recordPickup(); this.pickupSerial++; this.pickupPitch = Math.min(12, this.combo);
     }
   }
@@ -274,12 +297,14 @@ export class Game {
     this.elapsed += dt; this.coreDanger = Math.max(0, this.coreDanger - dt);
     this.moving = Math.hypot(inputX, inputY) > .15;
     this.scrapBoost = Math.max(0, this.scrapBoost - dt); this.shield = Math.max(0, this.shield - dt);
+    const oldX = this.player.x, oldY = this.player.y;
     this.player.x = Math.max(24, Math.min(B.worldSize - 24, this.player.x + inputX * B.player.speed * this.modifiers.moveSpeed * dt));
     this.player.y = Math.max(24, Math.min(B.worldSize - 24, this.player.y + inputY * B.player.speed * this.modifiers.moveSpeed * dt));
     this.player.x = Math.max(this.leftBound + B.player.radius, Math.min(this.rightBound - B.player.radius, this.player.x));
     this.player.y = Math.max(CENTER - B.expansion.halfHeight + B.player.radius, Math.min(CENTER + B.expansion.halfHeight - B.player.radius, this.player.y));
     const dx = this.player.x - CENTER, dy = this.player.y - CENTER, distance = Math.hypot(dx, dy);
     if (distance < 67) { this.player.x = CENTER + (distance ? dx / distance : 1) * 67; this.player.y = CENTER + (distance ? dy / distance : 0) * 67; }
+    this.updateMech(dt, oldX, oldY);
     this.player.stride += Math.hypot(inputX, inputY) * dt * 14;
     this.player.recoil = Math.max(0, this.player.recoil - dt * 38); this.player.muzzle = Math.max(0, this.player.muzzle - dt);
     this.player.cooldown -= dt; this.shake = Math.max(0, this.shake - dt * 22);
@@ -302,6 +327,7 @@ export class Game {
     this.updateScrap(dt);
     this.updateDrones(dt);
     this.updateDrills(dt);
+    this.updatePowerWarning(dt);
     this.updateFx(dt);
   }
 
@@ -311,22 +337,123 @@ export class Game {
       e.flash = Math.max(0, e.flash - dt); e.attack = Math.max(0, e.attack - dt); e.slow = Math.max(0, e.slow - dt); e.freeze = Math.max(0, e.freeze - dt);
       e.damageTextClock = Math.max(0, e.damageTextClock - dt);
       e.squash = Math.max(0, e.squash - dt);
+      e.joltVX += (-400 * e.joltX - 32 * e.joltVX) * dt;
+      e.joltVY += (-400 * e.joltY - 32 * e.joltVY) * dt;
+      const limit = e.kind === 'boss' ? 2.2 : 3.5;
+      e.joltX = Math.max(-limit, Math.min(limit, e.joltX + e.joltVX * dt));
+      e.joltY = Math.max(-limit, Math.min(limit, e.joltY + e.joltVY * dt));
       e.x = Math.max(e.radius, Math.min(B.worldSize - e.radius, e.x + e.knockX * dt));
       e.y = Math.max(e.radius, Math.min(B.worldSize - e.radius, e.y + e.knockY * dt));
       e.knockX *= Math.exp(-12 * dt); e.knockY *= Math.exp(-12 * dt);
       if (e.slow === 0) e.slowFactor = 1;
       if (e.freeze > 0) continue;
+      if (e.charging) {
+        e.charge = Math.max(0, e.charge - dt);
+        if (e.charge > 1e-9) continue;
+        e.charging = false;
+        this.hitCore(e);
+        continue;
+      }
       const dx = CENTER - e.x, dy = CENTER - e.y, distance = Math.hypot(dx, dy);
       if (distance > B.core.radius + e.radius - 6) {
         const speed = e.speed * (e.slow > 0 ? e.slowFactor : 1);
         e.x += dx / distance * speed * dt; e.y += dy / distance * speed * dt;
       } else if (e.attack <= 0) {
-        if (this.shield <= 0) {
-          this.coreHp = Math.max(0, this.coreHp - e.contactDamage);
-          this.coreDanger = B.polish.coreDangerSeconds; this.shakeFrom(e.x, e.y, 4);
-        }
-        e.attack = B.enemy.contactInterval;
-        this.burst(e.x, e.y, '#ff9875', 5);
+        if (e.kind === 'boss') {
+          e.charging = true; e.charge = B.micro.chargeSeconds; e.aimX = CENTER; e.aimY = CENTER;
+        } else this.hitCore(e);
+      }
+    }
+  }
+
+  private hitCore(enemy: (typeof this.enemies.items)[number]): void {
+    if (this.shield <= 0) {
+      this.coreHp = Math.max(0, this.coreHp - enemy.contactDamage);
+      this.coreDanger = B.polish.coreDangerSeconds; this.shakeFrom(enemy.x, enemy.y, enemy.kind === 'boss' ? 6 : 4);
+    }
+    enemy.attack = B.enemy.contactInterval - (enemy.kind === 'boss' ? B.micro.chargeSeconds : 0);
+    this.burst(enemy.x, enemy.y, '#ff9875', 5);
+    if (enemy.kind === 'boss') {
+      this.microRing(enemy.aimX, enemy.aimY, B.micro.bossSlamRadius);
+      const dx = this.player.x - enemy.aimX, dy = this.player.y - enemy.aimY, distance = Math.hypot(dx, dy);
+      // The engineer has no health bar; the readable slam pushes nearby engineers off station.
+      if (distance < B.micro.bossSlamRadius && distance > 0) {
+        this.player.x = Math.max(this.leftBound + B.player.radius, Math.min(this.rightBound - B.player.radius, this.player.x + dx / distance * 24));
+        this.player.y = Math.max(CENTER - B.expansion.halfHeight + B.player.radius, Math.min(CENTER + B.expansion.halfHeight - B.player.radius, this.player.y + dy / distance * 24));
+      }
+    }
+  }
+
+  microRing(x: number, y: number, radius: number): void {
+    const ring = this.microFx.acquire(); if (!ring) return;
+    ring.fresh = true; ring.kind = 2; ring.x = x; ring.y = y;
+    ring.life = ring.maxLife = .38; ring.size = radius; ring.angle = 0;
+  }
+
+  private recordKill(x: number, y: number): void {
+    this.killTimes[this.killCursor] = this.elapsed;
+    this.killCursor = (this.killCursor + 1) % B.micro.multiCount;
+    if (this.elapsed - this.killTimes[this.killCursor] <= B.micro.multiWindow && this.elapsed - this.lastMulti >= B.micro.multiWindow) {
+      this.lastMulti = this.elapsed; this.microRing(x, y, 95);
+      this.text(x, y - 30, 'MULTI x5!', '#ffe1a1', true);
+    }
+  }
+
+  private directionalDebris(x: number, y: number, direction: number): void {
+    for (let i = 0; i < 10; i++) {
+      const p = this.particles.acquire(); if (!p) break;
+      const angle = direction + (this.random() - .5) * 1.25, speed = 190 * (.25 + this.random() * .75);
+      p.x = x; p.y = y; p.vx = Math.cos(angle) * speed; p.vy = Math.sin(angle) * speed;
+      p.life = p.maxLife = B.particle.life * (.5 + this.random()); p.size = 2 + this.random() * 3;
+      p.color = i % 3 ? '#c68d67' : '#fff0bf';
+    }
+  }
+
+  private updateMech(dt: number, oldX: number, oldY: number): void {
+    const p = this.player, speed = B.player.speed * this.modifiers.moveSpeed;
+    const vx = Math.max(-speed, Math.min(speed, (p.x - oldX) / dt));
+    const vy = Math.max(-speed, Math.min(speed, (p.y - oldY) / dt));
+    const change = Math.hypot(vx - p.vx, vy - p.vy);
+    const blend = 1 - Math.exp(-16 * dt);
+    p.vx += (vx - p.vx) * blend; p.vy += (vy - p.vy) * blend;
+    p.leanX += (p.vx / speed * 3 - p.leanX) * blend;
+    p.leanY += (p.vy / speed * 3 - p.leanY) * blend;
+    if (Math.hypot(p.vx, p.vy) > 12) p.lowerAngle += shortestAngle(p.lowerAngle, Math.atan2(p.vy, p.vx)) * (1 - Math.exp(-18 * dt));
+    p.intake = Math.max(0, p.intake - dt); p.dustClock = Math.max(0, p.dustClock - dt);
+    if (change > 40 && Math.hypot(vx, vy) > 20 && p.dustClock <= 0) {
+      p.dustClock = .07;
+      for (let i = -1; i <= 1; i += 2) {
+        const dust = this.particles.acquire(); if (!dust) break;
+        dust.x = p.x - Math.cos(p.lowerAngle) * 18 + Math.sin(p.lowerAngle) * i * 7;
+        dust.y = p.y - Math.sin(p.lowerAngle) * 18 - Math.cos(p.lowerAngle) * i * 7;
+        dust.vx = -p.vx * .15 + Math.sin(p.lowerAngle) * i * 22; dust.vy = -p.vy * .15 - Math.cos(p.lowerAngle) * i * 22;
+        dust.life = dust.maxLife = .2; dust.size = 2.5; dust.color = i < 0 ? '#7bbec3' : '#b5ad8e';
+      }
+    }
+  }
+
+  private updatePowerWarning(dt: number): void {
+    if (this.coreHp / this.coreMax > B.micro.warningHp) { this.warningClock = 0; return; }
+    this.warningClock -= dt; if (this.warningClock > 0) return; this.warningClock = .28;
+    const angle = this.elapsed * 2.3;
+    for (let i = 0; i < 2; i++) {
+      const spark = this.particles.acquire(); if (!spark) break;
+      const a = angle + i * Math.PI;
+      spark.x = CENTER + Math.cos(a) * 55; spark.y = CENTER + Math.sin(a) * 55;
+      spark.vx = Math.cos(a) * 80; spark.vy = Math.sin(a) * 80;
+      spark.life = spark.maxLife = .18; spark.size = 3; spark.color = '#ff8368';
+    }
+    // One deterministic conduit spark, on the same Manhattan route as the cached wire.
+    const pad = this.pads[Math.floor(this.elapsed / .28) % this.pads.length];
+    if (pad.isTurret && pad.level && pad.unlockStage <= this.expansionStage) {
+      const spark = this.particles.acquire();
+      if (spark) {
+        const dx = pad.x - CENTER, dy = pad.y - CENTER;
+        const distance = (this.elapsed * 137) % Math.max(1, Math.abs(dx) + Math.abs(dy));
+        spark.x = distance < Math.abs(dx) ? CENTER + Math.sign(dx) * distance : pad.x;
+        spark.y = distance < Math.abs(dx) ? CENTER : CENTER + Math.sign(dy) * (distance - Math.abs(dx));
+        spark.vx = Math.cos(angle) * 45; spark.vy = -65;
+        spark.life = spark.maxLife = .18; spark.size = 2; spark.color = '#ff8368';
       }
     }
   }
@@ -367,7 +494,7 @@ export class Game {
     for (const p of this.pads) {
       p.depositing = false;
       if (p.unlockStage > this.expansionStage) { p.occupied = false; continue; }
-      p.flash = Math.max(0, p.flash - dt); p.upgradeFx = Math.max(0, p.upgradeFx - dt); p.recoil = Math.max(0, p.recoil - dt);
+      p.flash = Math.max(0, p.flash - dt); p.upgradeFx = Math.max(0, p.upgradeFx - dt); p.recoil = Math.max(0, p.recoil - dt); p.popTime = Math.max(0, p.popTime - dt);
       const distance = Math.hypot(this.player.x - p.x, this.player.y - p.y);
       p.occupied = distance <= B.economy.padRadius;
       if (distance > B.economy.exitRadius) p.lockedUntilExit = false;
@@ -379,12 +506,12 @@ export class Game {
         p.depositClock -= B.economy.depositInterval;
         if (this.wallet <= 0) { p.depositClock = 0; break; }
         this.wallet--; this.spent++; p.paid++;
-        // A spent scrap travels into the assembly sockets using the existing FX pool.
-        const paymentFx = this.particles.acquire();
-        if (paymentFx) {
-          paymentFx.x = this.player.x; paymentFx.y = this.player.y - 12;
-          paymentFx.vx = (p.x - paymentFx.x) * 5; paymentFx.vy = (p.y - 20 - paymentFx.y) * 5;
-          paymentFx.life = paymentFx.maxLife = .22; paymentFx.size = 3; paymentFx.color = B.scrap.palette.body;
+        this.depositSerial++; this.depositProgress = p.paid / p.cost;
+        const transfer = this.microFx.acquire();
+        if (transfer) {
+          transfer.fresh = true; transfer.kind = 1; transfer.startX = transfer.x = this.player.x; transfer.startY = transfer.y = this.player.y - 10;
+          transfer.endX = p.x; transfer.endY = p.y - 8;
+          transfer.life = transfer.maxLife = .24; transfer.size = 3; transfer.angle = 0;
         }
         if (p.paid < p.cost) continue;
         const upgrading = p.level < p.limit;
@@ -395,6 +522,9 @@ export class Game {
           this.coreHp = Math.min(this.coreMax, this.coreHp + B.core.repairAmount);
         } else if (p.kind === 'weapon') this.weaponLevel = p.level;
         else if (p.kind === 'collector' || p.kind === 'repair') this.hireDrone(p.kind === 'repair', p.x, p.y);
+        if (p.isTurret && (p.level === 1 || p.level === 3 || p.level === 6)) {
+          p.popTime = B.micro.buildSeconds; this.microRing(p.x, p.y, 70);
+        }
         this.purchases++; this.lastPurchaseAt = this.elapsed;
         if (p.isTurret && p.level === 1) this.builtCount++;
         this.burst(p.x, p.y, p.color, 30, 220); this.shake = 3;
@@ -428,12 +558,19 @@ export class Game {
       pad.cooldown -= dt;
       const stats = B.turret[pad.turretKind], tier = evolutionTier(pad.level), range = turretRange(pad, this.modifiers);
       const target = this.nearest(pad.x, pad.y, range);
-      if (!target) continue;
-      pad.angle = Math.atan2(target.y - pad.y, target.x - pad.x);
-      if (pad.cooldown > 0) continue;
+      if (pad.charging) {
+        pad.charge = Math.max(0, pad.charge - dt);
+        if (pad.charge > 1e-9) continue;
+        pad.charging = false;
+      } else {
+        if (!target) { pad.angle += Math.sin(this.elapsed * .7 + pad.x * .013) * dt * .24; continue; }
+        pad.angle = Math.atan2(target.y - pad.y, target.x - pad.x);
+        if (pad.cooldown > 0) continue;
+        if (pad.kind === 'railgun') { pad.charging = true; pad.charge = B.micro.chargeSeconds; continue; }
+      }
       const critical = this.random() < this.modifiers.turretCrit;
       const damage = stats.damage * turretPower(pad.level) * (critical ? B.combat.criticalMultiplier : 1);
-      pad.cooldown = stats.cooldown / this.modifiers.turretRate; pad.flash = 0.08;
+      pad.cooldown = Math.max(.05, stats.cooldown / this.modifiers.turretRate - (pad.kind === 'railgun' ? B.micro.chargeSeconds : 0)); pad.flash = 0.08;
       pad.recoil = B.polish.recoilSeconds;
       if (pad.kind === 'gatling') {
         this.shotSerial++;
@@ -462,7 +599,7 @@ export class Game {
           }
         }
         if (tier === 2) this.addField(pad.x, pad.y, endX, endY, B.evolution.railWidths[tier], B.evolution.plasmaDps * B.evolution.fieldTick, false);
-      } else {
+      } else if (target) {
         this.teslaSerial++;
         this.chain(pad.x, pad.y, target, damage, B.evolution.teslaChains[tier] + this.modifiers.teslaChains, B.evolution.teslaSlowCrit[tier], 2 + tier, critical);
       }
@@ -568,8 +705,13 @@ export class Game {
         if (dx * dx + dy * dy < (e.radius + B.bullet.radius) ** 2) {
           b.hitMask[index] = 1;
           if (b.pierce > 0) b.pierce--; else b.active = false;
-          this.damageEnemy(e, b.damage, b.critical, b.previousX, b.previousY); this.burst(b.x, b.y, b.color, 4, 100);
-          const length = Math.hypot(b.vx, b.vy) || 1, force = B.polish.bulletKnockbackSpeed * (e.kind === 'boss' ? 0.15 : 1);
+          const a = sx * sx + sy * sy;
+          const fx = b.previousX - e.x, fy = b.previousY - e.y;
+          const projection = fx * sx + fy * sy;
+          const discriminant = Math.max(0, projection * projection - a * (fx * fx + fy * fy - e.radius * e.radius));
+          const hitT = a > 0 ? Math.max(0, Math.min(1, (-projection - Math.sqrt(discriminant)) / a)) : 0;
+          this.damageEnemy(e, b.damage, b.critical, b.previousX, b.previousY, b.previousX + sx * hitT, b.previousY + sy * hitT);
+          const length = Math.hypot(b.vx, b.vy) || 1, force = B.polish.bulletKnockbackSpeed * (e.kind === 'boss' ? 0.04 : 1);
           e.knockX += b.vx / length * force; e.knockY += b.vy / length * force;
           if (b.splash) {
             this.beam(b.x, b.y, b.x, b.y, '#ffc784', 3, true, B.combat.explosiveRadius);
@@ -595,14 +737,22 @@ export class Game {
         continue;
       }
       const dx = this.player.x - s.x, dy = this.player.y - s.y, sq = dx * dx + dy * dy;
-      if (sq > magnetSq) { s.speed = 0; continue; }
+      if (sq > magnetSq && s.magnetAge <= 0) { s.speed = 0; continue; }
       // Player magnet takes priority; stale drone claims are validated before use.
       s.claimedBy = -1;
       if (sq <= B.scrap.collectRadius ** 2) { this.collect(s, true); continue; }
       const length = Math.sqrt(sq);
+      s.magnetAge += dt;
+      if (s.magnetAge <= B.micro.magnetAnticipation + 1e-9) {
+        s.x -= dx / length * B.micro.magnetPopSpeed * dt;
+        s.y -= dy / length * B.micro.magnetPopSpeed * dt;
+        continue;
+      }
       s.speed = Math.max(B.scrap.magnetSpeed, s.speed + B.scrap.acceleration * dt);
       const step = Math.min(length, s.speed * dt);
-      s.x += dx / length * step; s.y += dy / length * step;
+      const curve = length > 35 ? .28 * Math.exp(-(s.magnetAge - B.micro.magnetAnticipation) * 5) * (s.generation % 2 ? 1 : -1) : 0;
+      const cos = Math.cos(curve), sin = Math.sin(curve);
+      s.x += (dx * cos - dy * sin) / length * step; s.y += (dy * cos + dx * sin) / length * step;
     }
   }
 
@@ -622,7 +772,7 @@ export class Game {
           let best = Infinity;
           for (let j = 0; j < this.scraps.items.length; j++) {
             const s = this.scraps.items[j];
-            if (!s.active || s.claimedBy !== -1 || s.age < B.scrap.settleTime || Math.hypot(s.x - this.player.x, s.y - this.player.y) <= this.magnetRadius || this.fever > 0) continue;
+            if (!s.active || s.claimedBy !== -1 || s.magnetAge > 0 || s.age < B.scrap.settleTime || Math.hypot(s.x - this.player.x, s.y - this.player.y) <= this.magnetRadius || this.fever > 0) continue;
             const d = (s.x - drone.x) ** 2 + (s.y - drone.y) ** 2;
             if (d < best) { best = d; drone.target = j; }
           }
@@ -648,6 +798,17 @@ export class Game {
   }
 
   private updateFx(dt: number): void {
+    for (const fx of this.microFx.items) {
+      if (!fx.active) continue;
+      if (fx.fresh) { fx.fresh = false; continue; }
+      fx.life -= dt;
+      if (fx.life <= 1e-9) { fx.active = false; continue; }
+      if (fx.kind === 1) {
+        const t = 1 - fx.life / fx.maxLife;
+        fx.x = fx.startX + (fx.endX - fx.startX) * t;
+        fx.y = fx.startY + (fx.endY - fx.startY) * t - Math.sin(t * Math.PI) * 25;
+      }
+    }
     for (const casing of this.casings.items) {
       if (!casing.active) continue;
       casing.life -= dt; if (casing.life <= 0) { casing.active = false; continue; }

@@ -26,6 +26,10 @@ const shots = [
   ['07-cards-landscape', 'cards', 844, 390],
   ['08-combat-landscape', 'combat', 844, 390],
   ['09-entry-mobile', 'entry', 390, 844],
+  ['10-micro-desktop', 'micro', 1280, 720],
+  ['11-micro-mobile', 'micro', 390, 844],
+  ['12-edges-mobile', 'edges', 390, 844],
+  ['13-edges-landscape', 'edges', 844, 390],
 ];
 const browser = await chromium.launch({ headless: true });
 const errors = [], reports = [];

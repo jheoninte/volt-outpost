@@ -14,6 +14,7 @@ import { FrameMetrics } from '../src/core/frameMetrics';
 import { Music } from '../src/audio/music';
 import { jumpWave, forceDraft, estimatedDps } from '../src/qa/balanceTools';
 import { prepareVisualScene, visualRandom, visualSceneName } from '../src/qa/visualScene';
+import { CameraSpring, buildPopScale } from '../src/core/microJuice';
 
 function seeded(seed = 7) { return () => { seed = (Math.imul(seed, 1664525) + 1013904223) | 0; return (seed >>> 0) / 4294967296; }; }
 function setup(): Game { const g = new Game(seeded(), false); g.player.cooldown = Infinity; return g; }
@@ -161,6 +162,9 @@ test('railgun pierces collinear enemies and leaves off-axis enemies alone', () =
   g.player.x = 1450; g.player.y = 1450;
   const a = enemy(g, p.x, p.y - 100, 200), b = enemy(g, p.x, p.y - 200, 200), c = enemy(g, p.x + 100, p.y - 200, 200);
   tick(g, B.fixedDt);
+  assert.equal(p.charging, true); assert.equal(a.hp, 200);
+  tick(g, B.micro.chargeSeconds - B.fixedDt); assert.equal(a.hp, 200);
+  tick(g, B.fixedDt);
   assert.equal(a.hp, 200 - B.turret.railgun.damage); assert.equal(b.hp, 200 - B.turret.railgun.damage); assert.equal(c.hp, 200);
 });
 
@@ -279,7 +283,7 @@ test('Cryo slow tiers and final freeze stop movement and sustain a frost field',
 test('rail evolution knocks back and leaves damaging plasma after the shot', () => {
   const g = setup(), p = g.pads.find(p => p.kind === 'railgun')!; p.level = 6;
   const e = enemy(g, p.x, p.y - 110, 1000), y = e.y;
-  tick(g, B.fixedDt); assert.ok(e.y < y); assert.ok(g.fields.items.some(f => f.active && !f.cryo));
+  tick(g, B.fixedDt + B.micro.chargeSeconds); assert.ok(e.y < y); assert.ok(g.fields.items.some(f => f.active && !f.cryo));
   p.cooldown = Infinity; const hp = e.hp; tick(g, 0.6); assert.ok(e.hp < hp);
 });
 
@@ -444,6 +448,7 @@ test('15-wave late-game stress preserves bounded pools with 100 enemies and 384 
 
 test('audio uses a compressor, per-sound cooldown and bounded polyphony; mute is immediate', async () => {
   const original = globalThis.AudioContext; let oscillators = 0, compressors = 0;
+  const frequencies: number[] = [];
   let now = 1; const gains: { value: number }[] = [];
   const param = () => ({ value: 0, setValueAtTime(value: number) { this.value = value; }, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, cancelScheduledValues() {} });
   class AudioStub {
@@ -455,7 +460,7 @@ test('audio uses a compressor, per-sound cooldown and bounded polyphony; mute is
     createBiquadFilter() { return { frequency: param(), Q: param(), type: '', connect() {} }; }
     createMediaElementSource() { return { connect() {} }; }
     createBuffer(_: number, frames: number) { return { getChannelData() { return new Float32Array(frames); } }; }
-    createOscillator() { oscillators++; return { frequency: param(), connect() {}, disconnect() {}, start() {}, stop() {}, onended: null, type: 'sine' }; }
+    createOscillator() { oscillators++; return { frequency: { ...param(), setValueAtTime(value: number) { frequencies.push(value); } }, connect() {}, disconnect() {}, start() {}, stop() {}, onended: null, type: 'sine' }; }
   }
   globalThis.AudioContext = AudioStub as unknown as typeof AudioContext;
   try {
@@ -465,6 +470,16 @@ test('audio uses a compressor, per-sound cooldown and bounded polyphony; mute is
     assert.equal(oscillators, B.audio.voiceLimit);
     sfx.setBlocked(true); assert.equal(gains[0].value, 0);
     sfx.setBlocked(false); sfx.setMuted(true); assert.equal(gains[0].value, 0);
+    const build = new Sfx(undefined, () => new MediaStub() as unknown as HTMLAudioElement); await build.unlock();
+    frequencies.length = 0;
+    build.buildTick(0); build.buildTick(1); assert.equal(frequencies.length, 1);
+    now += .1; build.buildTick(.5); now += .1; build.buildTick(1);
+    assert.equal(frequencies.length, 3);
+    assert.ok(frequencies[0] < frequencies[1] && frequencies[1] < frequencies[2]);
+    build.buildComplete(); build.buildComplete(); assert.equal(frequencies.length, 6);
+    assert.deepEqual(frequencies.slice(-3), [523.25, 659.25, 783.99]);
+    build.setBlocked(true); now += .2; build.buildTick(.5); build.buildComplete();
+    assert.equal(frequencies.length, 6);
   } finally { globalThis.AudioContext = original; }
 });
 
@@ -670,4 +685,91 @@ test('running across a pad cannot accidentally drain the upgrade budget', () => 
   for (let i = 0; i < 6; i++) g.update(B.fixedDt, .2, 0);
   assert.equal(g.wallet, before); assert.equal(p.paid, 0);
   tick(g, .15); assert.ok(p.paid > 0);
+});
+
+
+test('boss hull takes bounded rigid impulses, settles, and never requests squash', () => {
+  const g = setup(); g.wave.number = 5; g.spawn('boss');
+  const e = g.enemies.items.find(e => e.active)!; e.x = CENTER; e.y = CENTER-180; e.speed=0; e.attack=Infinity;
+  const x=e.x,y=e.y;
+  for(let i=0;i<30;i++)g.damageEnemy(e,1,false,e.x-50,e.y);
+  tick(g,.1);assert.ok(e.joltX>0);assert.ok(Math.abs(e.joltX)<=2.2);assert.equal(e.squash,0);
+  assert.equal(e.x,x);assert.equal(e.y,y);
+  tick(g,2);assert.ok(Math.abs(e.joltX)<.001);assert.ok(Math.abs(e.joltVX)<.001);
+});
+
+test('boss slam waits 250ms, freezes in drafts, then deals one committed impact', () => {
+  const g=setup();g.wave.number=5;g.spawn('boss');
+  const e=g.enemies.items.find(e=>e.active)!;e.x=CENTER;e.y=CENTER-78;e.speed=0;e.attack=0;
+  tick(g,B.fixedDt);assert.equal(e.charging,true);assert.equal(g.coreHp,B.core.hp);
+  const charge=e.charge;g.draft.active=true;tick(g,1);assert.equal(e.charge,charge);g.draft.active=false;
+  tick(g,B.micro.chargeSeconds-B.fixedDt);assert.equal(g.coreHp,B.core.hp);
+  tick(g,B.fixedDt);assert.equal(e.charging,false);assert.equal(g.coreHp,B.core.hp-e.contactDamage);
+  tick(g,.4);assert.equal(g.coreHp,B.core.hp-e.contactDamage);
+});
+
+test('magnet anticipates outward for 80ms and then collects the same valuable scrap once', () => {
+  const g=setup();g.dropScrap(g.player.x+80,g.player.y,1);
+  const s=g.scraps.items.find(s=>s.active)!;s.age=1;s.vx=s.vy=0;
+  const before=Math.hypot(s.x-g.player.x,s.y-g.player.y),value=s.value;
+  tick(g,4*B.fixedDt);assert.ok(Math.hypot(s.x-g.player.x,s.y-g.player.y)>before);
+  tick(g,1);assert.equal(s.active,false);assert.equal(g.earned,value);assert.ok(g.pickupSerial===1);
+  g.collect(s,true);assert.equal(g.earned,value);
+});
+
+test('moving feet follow movement independently of the weapon aim; intake and movement FX reset', () => {
+  const g=setup();g.player.cooldown=0;enemy(g,g.player.x,g.player.y-160,1000);
+  for(let i=0;i<15;i++)g.update(B.fixedDt,1,0);
+  assert.ok(Math.abs(g.player.lowerAngle)<.05);assert.ok(g.player.angle<-.8);assert.ok(g.player.leanX>1);
+  assert.ok(g.particles.items.some(p=>p.active));
+  g.dropScrap(g.player.x,g.player.y,1);const s=g.scraps.items.find(s=>s.active)!;g.collect(s,true);
+  assert.equal(g.player.intake,B.micro.intakeSeconds);
+  g.reset();assert.equal(g.player.intake,0);assert.equal(g.player.vx,0);assert.equal(g.player.leanX,0);
+});
+
+test('paid scrap follows a pooled raised arc without changing purchase accounting', () => {
+  const g=setup(),pad=g.pads[0];g.player.x=pad.x;g.player.y=pad.y;
+  tick(g,3*B.fixedDt);
+  const fx=g.microFx.items.find(f=>f.active&&f.kind===1)!;assert.ok(fx);
+  assert.equal(g.depositSerial,1);assert.equal(g.wallet+g.spent,B.economy.startingScrap+g.earned);
+  g.player.x=CENTER+120;g.player.y=CENTER+200;tick(g,.08);
+  const t=1-fx.life/fx.maxLife;
+  assert.ok(fx.y<fx.startY+(fx.endY-fx.startY)*t-5);
+  tick(g,.4);assert.equal(fx.active,false);
+});
+
+test('impact marks use the actual bullet/armor intersection and expire after two ticks', () => {
+  const g=setup(),e=enemy(g,CENTER-150,CENTER-150,100);
+  const b=g.bullets.acquire()!;b.x=b.previousX=e.x-50;b.y=b.previousY=e.y;b.vx=820;b.vy=0;b.life=1;b.damage=1;b.color='#fff';b.hitMask.fill(0);
+  g.update(.1,0,0);
+  const hit=g.microFx.items.find(f=>f.active&&f.kind===0)!;assert.ok(hit);
+  assert.ok(Math.abs(hit.x-(e.x-e.radius))<.01);assert.ok(Math.abs(hit.y-e.y)<.01);
+  tick(g,B.fixedDt);assert.equal(hit.active,true);tick(g,B.fixedDt);assert.equal(hit.active,false);
+});
+
+test('five kills within 400ms trigger one multi popup and debris travels behind the hit direction', () => {
+  const g=setup();
+  for(let i=0;i<5;i++){const e=enemy(g,CENTER-160+i*25,CENTER-180,1);g.damageEnemy(e,2,false,e.x-100,e.y);}
+  assert.equal(g.numbers.items.filter(n=>n.active&&n.text==='MULTI x5!').length,1);
+  assert.ok(g.particles.items.filter(p=>p.active).every(p=>p.vx>0));
+  const sixth=enemy(g,CENTER-100,CENTER-180,1);g.damageEnemy(sixth,2,false,sixth.x-100,sixth.y);
+  assert.equal(g.numbers.items.filter(n=>n.active&&n.text==='MULTI x5!').length,1);
+});
+
+test('micro FX saturation cannot drop payments or kills, and reset clears all retained state', () => {
+  const g=setup(),identity=g.microFx.items;
+  for(let i=0;i<B.micro.capacity;i++){const f=g.microFx.acquire()!;f.life=f.maxLife=1;f.kind=0;}
+  const pad=g.pads[0];g.player.x=pad.x;g.player.y=pad.y;tick(g,.06);
+  assert.equal(g.spent,1);assert.equal(g.depositSerial,1);
+  const e=enemy(g,CENTER-160,CENTER-160,1);g.damageEnemy(e,2);assert.equal(g.kills,1);
+  assert.equal(g.wallet+g.spent,B.economy.startingScrap+g.earned);
+  g.reset();assert.equal(g.microFx.items,identity);assert.equal(identity.length,B.micro.capacity);
+  assert.ok(identity.every(f=>!f.active));assert.equal(g.depositSerial,0);
+});
+
+test('camera spring agrees at 30/60/120Hz and build overshoot follows all four landmarks', () => {
+  const results=[];
+  for(const hz of [30,60,120]){const camera=new CameraSpring(0,0);for(let i=0;i<hz;i++)camera.update(1/hz,40,-20);results.push(camera);}
+  assert.ok(Math.abs(results[0].x-results[2].x)<1e-9);assert.ok(results[0].x>39&&results[0].x<40);
+  assert.equal(buildPopScale(0),.2);assert.equal(buildPopScale(.45),1.38);assert.equal(buildPopScale(.72),.92);assert.equal(buildPopScale(1),1);
 });

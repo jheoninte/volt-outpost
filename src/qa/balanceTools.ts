@@ -14,7 +14,7 @@ export function estimatedDps(game: Game): number {
 }
 
 export function jumpWave(game: Game, wave: number, referenceLoadout = false): void {
-  for (const pool of [game.enemies, game.bullets, game.trails, game.beams, game.fields, game.particles, game.numbers]) pool.clear();
+  for (const pool of [game.enemies, game.bullets, game.trails, game.beams, game.fields, game.particles, game.numbers, game.microFx]) pool.clear();
   game.draft.active = false; game.draft.choices.fill(-1); game.draft.revision++; game.draft.rerolls = 0;
   game.wave.number = Math.max(1, Math.min(B.wave.maxScaleWave, Math.floor(wave)));
   game.wave.phase = 'countdown'; game.wave.countdown = referenceLoadout ? 0 : B.wave.countdown;
@@ -35,7 +35,7 @@ export function jumpWave(game: Game, wave: number, referenceLoadout = false): vo
 
 export function forceDraft(game: Game): void {
   if (game.gameOver) return;
-  game.enemies.clear(); game.bullets.clear(); game.fields.clear(); game.trails.clear(); game.beams.clear();
+  game.enemies.clear(); game.microFx.clear(); game.bullets.clear(); game.fields.clear(); game.trails.clear(); game.beams.clear();
   game.wave.phase = 'draft'; game.draft.rerolls = 0;
   game.draft.open(condition => {
     if (condition === 'any') return true;

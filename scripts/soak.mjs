@@ -13,7 +13,7 @@ for (let i = 0; i < game.drones.items.length; i++) {
   const drone = game.drones.acquire(); drone.repair = i % 2 === 1;
   drone.phase = i; drone.x = CENTER; drone.y = CENTER;
 }
-const pools = [game.enemies, game.bullets, game.scraps, game.particles, game.numbers, game.fields, game.decals, game.beams, game.drones, game.trails, game.casings];
+const pools = [game.enemies, game.bullets, game.scraps, game.particles, game.numbers, game.fields, game.decals, game.beams, game.drones, game.trails, game.casings, game.microFx];
 const arrays = pools.map(pool => pool.items);
 const capacities = arrays.map(array => array.length);
 const samples = new Float64Array(60 * 1800);
