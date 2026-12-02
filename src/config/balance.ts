@@ -33,7 +33,7 @@ export const BALANCE = {
   micro: { capacity: 256, magnetAnticipation: .08, magnetPopSpeed: 110, intakeSeconds: .14, chargeSeconds: .25, buildSeconds: .48, impactSeconds: 2 / 60, multiWindow: .4, multiCount: 5, lookAhead: 40, warningHp: .35, cardExitSeconds: .15, bossSlamRadius: 110 },
   polish: { decalCapacity: 160, decalHoldSeconds: 0, decalSeconds: 4, squashSeconds: 0.13, hitFlashSeconds: 0.06, bulletKnockbackSpeed: 85, bossHitStop: 0.05, evolutionHitStop: 0.05, recoilSeconds: 0.16, recoilPixels: 5, maxDpr: 2, canvasPixelBudget: 6000000, trailFrames: 4, trailCapacity: 1536, casingCapacity: 96, casingSeconds: 0.45, damageTextCooldown: 0.1, criticalPop: 1.4, coreDangerSeconds: 0.25 },
   ads: { cooldownSeconds: 120, mockMilliseconds: 1000, scrapBoostSeconds: 180, shieldSeconds: 8, shieldThreshold: 0.3 },
-  audio: { voiceLimit: 24, sameSoundCooldown: 0.05, teslaCooldown: 0.06, normalBpm: 128, bossBpm: 145, masterGain: 0.2, musicGain: 0.8, musicCrossfadeSeconds: 0.35, draftLowpassHz: 600, openLowpassHz: 20000, filterTransitionSeconds: 0.16 },
+  audio: { voiceLimit: 24, sameSoundCooldown: 0.05, teslaCooldown: 0.06, normalBpm: 128, bossBpm: 145, sampleRate: 44100, masterGain: 0.7, musicGain: 0.35, sfxGain: 0.8, musicCrossfadeSeconds: 1.5, draftLowpassHz: 600, openLowpassHz: 20000, filterCloseSeconds: 0.25, filterOpenSeconds: 0.2 },
 } as const;
 
 export type TurretKind = keyof typeof BALANCE.turret;

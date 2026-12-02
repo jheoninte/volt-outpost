@@ -4,8 +4,8 @@ param(
 )
 $audioOutput = Join-Path $PSScriptRoot '..\public\audio'
 New-Item -ItemType Directory -Path $audioOutput -Force | Out-Null
-# Preserve full songs and original files; use AAC rather than Opus-in-MP4 for compatibility.
-ffmpeg -hide_banner -loglevel error -y -i $MainPath -map_metadata -1 -vn -c:a aac -b:a 56k -ar 44100 -ac 2 -af 'volume=-2dB' -movflags +faststart (Join-Path $audioOutput 'main.m4a')
+# LAME writes gapless delay/padding metadata. Preserve full songs and original files.
+ffmpeg -hide_banner -loglevel error -y -i $MainPath -map_metadata -1 -vn -c:a libmp3lame -b:a 56k -ar 22050 -ac 2 -af 'volume=-2dB' -write_xing 1 (Join-Path $audioOutput 'bgm-main.mp3')
 if ($LASTEXITCODE -ne 0) { throw 'Main music conversion failed.' }
-ffmpeg -hide_banner -loglevel error -y -i $BossPath -map_metadata -1 -vn -c:a aac -b:a 56k -ar 44100 -ac 2 -af 'volume=-1dB' -movflags +faststart (Join-Path $audioOutput 'boss.m4a')
+ffmpeg -hide_banner -loglevel error -y -i $BossPath -map_metadata -1 -vn -c:a libmp3lame -b:a 56k -ar 22050 -ac 2 -af 'volume=-1dB' -write_xing 1 (Join-Path $audioOutput 'bgm-boss.mp3')
 if ($LASTEXITCODE -ne 0) { throw 'Boss music conversion failed.' }

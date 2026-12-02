@@ -60,7 +60,7 @@ const buildName = document.querySelector<HTMLElement>('#build-name')!;
 const buildCost = document.querySelector<HTMLElement>('#build-cost')!;
 const buildAction = document.querySelector<HTMLElement>('#build-action')!;
 const buildFill = document.querySelector<HTMLElement>('#build-fill')!;
-let muted = false, draftRevision = -1, draftWasOpen = false;
+let muted = sfx.userMuted, focusLost = false, draftRevision = -1, draftWasOpen = false;
 let shots = 0, pickups = 0, teslas = 0, evolutions = 0, waves = 0;
 let deposits = 0, purchases = 0, earnedAtHud = 0, walletPulseParity = false;
 let selectedSlot = -1, selectedRevision = -1, selectionTime = 0;
@@ -82,7 +82,7 @@ function syncActivity(): void {
     uiSuspended = suspended; document.body.classList.toggle('ui-paused', suspended);
   }
   const playing = !initializing && !adBlocked && !paused && !game.gameOver && !game.draft.active;
-  sdk?.setPlaying(playing); sfx.setBlocked(adBlocked || paused || game.gameOver || initializing || document.hidden);
+  sdk?.setPlaying(playing); sfx.setBlocked(adBlocked || focusLost || game.gameOver || initializing || document.hidden);
 }
 function updateAdButtons(): void {
   const available = !!sdk?.ready && sdk.mode !== 'offline' && !adBlocked && !initializing && selectedSlot < 0;
@@ -145,7 +145,7 @@ function chooseCard(slot: number): void {
   for (let i = 0; i < cardButtons.length; i++) {
     cardButtons[i].classList.toggle('selected', i === slot); cardButtons[i].disabled = true;
   }
-  input.clear(); accumulator = 0; sfx.card(); updateAdButtons();
+  input.clear(); accumulator = 0; updateAdButtons();
 }
 function finishCardChoice(): void {
   const slot = selectedSlot;
@@ -155,12 +155,17 @@ function finishCardChoice(): void {
   if (!game.draft.active || game.draft.revision !== selectedRevision) { refreshDraft(); return; }
   const bossDraft = game.wave.isBoss;
   if (!game.chooseCard(slot)) return;
+  sfx.card();
   input.clear(); accumulator = 0; previousTime = performance.now();
   refreshDraft(); updateHud(); canvas.focus({ preventScroll: true });
   if (bossDraft) void sdk.commercial();
 }
 window.addEventListener('keydown', event => {
   void sfx.unlock();
+  if (event.code === 'KeyM' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey &&
+      !(event.target instanceof HTMLElement && (event.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)))) {
+    event.preventDefault(); toggleMute();
+  }
   if (event.code === 'Tab' && game.draft.active && !paused && !adBlocked) {
     event.preventDefault();
     if (selectedSlot >= 0) return;
@@ -173,10 +178,12 @@ window.addEventListener('keydown', event => {
   }
 });
 document.addEventListener('pointerdown', () => { void sfx.unlock(); });
-muteButton.addEventListener('click', () => {
-  muted = !muted; sfx.setMuted(muted); muteButton.textContent = muted ? '♪×' : '♪';
+function refreshMute(): void {
+  muteButton.textContent = muted ? '♪×' : '♪';
   muteButton.setAttribute('aria-label', muted ? '소리 켜기' : '음소거'); muteButton.setAttribute('aria-pressed', String(muted));
-});
+}
+function toggleMute(): void { muted = !muted; sfx.setMuted(muted); refreshMute(); }
+muteButton.addEventListener('click', toggleMute); refreshMute();
 let paused = false, hudTimer = 0, accumulator = 0, previousTime = 0;
 const input = new Input(canvas, () => setPaused(!paused));
 const view = createRenderer(canvas, ctx, game, input);
@@ -213,8 +220,13 @@ resumeButton.addEventListener('click', () => {
   }
   setPaused(false); updateHud();
 });
-window.addEventListener('blur', () => { if (!game.gameOver) setPaused(true); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && !game.gameOver) setPaused(true); });
+window.addEventListener('blur', () => { focusLost = true; if (!game.gameOver) setPaused(true); syncActivity(); });
+window.addEventListener('focus', () => { focusLost = document.hidden; syncActivity(); });
+document.addEventListener('visibilitychange', () => {
+  focusLost = document.hidden || !document.hasFocus();
+  if (document.hidden && !game.gameOver) setPaused(true);
+  syncActivity();
+});
 
 function updateHud(): void {
   document.body.classList.toggle('has-build', game.builtCount > 0);
@@ -305,7 +317,7 @@ function frame(now: number): void {
     if (game.purchases !== purchases) { sfx.buildComplete(); purchases = game.purchases; }
   }
   syncActivity();
-  sfx.music(!paused && !adBlocked && !initializing && !game.gameOver, game.wave.isBoss && game.wave.phase === 'combat', game.draft.active);
+  sfx.music(!adBlocked && !initializing && !game.gameOver, game.wave.isBoss && game.wave.phase === 'combat', game.draft.active || paused);
   debug?.update(delta);
   view.render(paused, (qaScene && !animatedQa) || adBlocked || initializing ? 0 : delta);
   if (import.meta.env.DEV && qaScene && !initializing && canvas.dataset.qaReady !== qaScene) {

@@ -11,7 +11,8 @@ import { PokiClient, type PokiSDK } from '../src/sdk/poki';
 import { Sfx } from '../src/audio/sfx';
 import { BackgroundCache } from '../src/rendering/background';
 import { FrameMetrics } from '../src/core/frameMetrics';
-import { Music } from '../src/audio/music';
+import { Bgm } from '../src/audio/bgm';
+import { AudioEngine, MUTE_STORAGE_KEY } from '../src/audio/audioEngine';
 import { jumpWave, forceDraft, estimatedDps } from '../src/qa/balanceTools';
 import { prepareVisualScene, visualRandom, visualSceneName } from '../src/qa/visualScene';
 import { CameraSpring, buildPopScale } from '../src/core/microJuice';
@@ -464,13 +465,13 @@ test('audio uses a compressor, per-sound cooldown and bounded polyphony; mute is
   }
   globalThis.AudioContext = AudioStub as unknown as typeof AudioContext;
   try {
-    const sfx = new Sfx(undefined, () => new MediaStub() as unknown as HTMLAudioElement); await sfx.unlock(); assert.equal(compressors, 1);
+    const sfx = new Sfx(undefined, async () => ({ duration: 200 }) as AudioBuffer); await sfx.unlock(); assert.equal(compressors, 1);
     for (let i = 0; i < 100; i++) sfx.shot(); assert.equal(oscillators, 1);
     for (let i = 0; i < 100; i++) { now += .1; sfx.shot(); }
     assert.equal(oscillators, B.audio.voiceLimit);
     sfx.setBlocked(true); assert.equal(gains[0].value, 0);
     sfx.setBlocked(false); sfx.setMuted(true); assert.equal(gains[0].value, 0);
-    const build = new Sfx(undefined, () => new MediaStub() as unknown as HTMLAudioElement); await build.unlock();
+    const build = new Sfx(undefined, async () => ({ duration: 200 }) as AudioBuffer); await build.unlock();
     frequencies.length = 0;
     build.buildTick(0); build.buildTick(1); assert.equal(frequencies.length, 1);
     now += .1; build.buildTick(.5); now += .1; build.buildTick(1);
@@ -549,62 +550,103 @@ test('critical labels replace normal damage when the fixed popup pool is full', 
   assert.equal(g.numbers.items.length, B.fx.numberCapacity);
 });
 
-class MediaStub {
-  src = ''; preload = ''; loop = false; paused = true; currentTime = 0;
-  fail = false;
-  attributes = new Map<string, string>();
-  setAttribute(name: string, value: string) { this.attributes.set(name, value); }
-  addEventListener() {}
-  async play() { if (this.fail) throw new Error('autoplay'); this.paused = false; }
-  pause() { this.paused = true; }
-}
-
 function musicHarness() {
-  const media: MediaStub[] = [], gains: { value: number }[] = [], filters: { frequency: { value: number }; type: string }[] = [];
+  const ramps: { type: string; value: number; time: number }[] = [];
+  const gains: ReturnType<typeof param>[] = [], filters: { frequency: ReturnType<typeof param>; type: string }[] = [];
+  const sources: { loop: boolean; stopped: boolean; offset: number }[] = [], urls: string[] = [];
+  const links: [unknown, unknown][] = [];
   const reports: { state: string; track: string; cutoff: number }[] = [];
-  const param = () => ({ value: 0, setValueAtTime(value: number) { this.value = value; }, linearRampToValueAtTime(value: number) { this.value = value; }, exponentialRampToValueAtTime(value: number) { this.value = value; }, cancelScheduledValues() {} });
+  const param = () => ({ value: 0, setValueAtTime(value: number) { this.value = value; }, linearRampToValueAtTime(value: number, time: number) { ramps.push({ type: 'linear', value, time }); this.value = value; }, exponentialRampToValueAtTime(value: number, time: number) { ramps.push({ type: 'exponential', value, time }); this.value = value; }, cancelScheduledValues() {} });
+  function node<T extends object>(properties: T) { return Object.assign(properties, { connect(destination: unknown) { links.push([this, destination]); }, disconnect() {} }); }
   const context = {
-    currentTime: 0,
-    createGain() { const gain = param(); gains.push(gain); return { gain, connect() {} }; },
-    createBiquadFilter() { const filter = { type: '', frequency: param(), Q: param(), connect() {} }; filters.push(filter); return filter; },
-    createMediaElementSource() { return { connect() {} }; },
-  } as unknown as AudioContext;
-  const music = new Music((state, track, cutoff) => reports.push({ state, track, cutoff }), () => { const audio = new MediaStub(); media.push(audio); return audio as unknown as HTMLAudioElement; });
-  return { music, context, media, gains, filters, reports };
+    currentTime: 0, state: 'running', destination: {}, resumes: 0,
+    async resume() { this.resumes++; this.state = 'running'; },
+    createGain() { const gain = param(); gains.push(gain); return node({ gain }); },
+    createBiquadFilter() { const filter = node({ type: '', frequency: param(), Q: param() }); filters.push(filter); return filter; },
+    createDynamicsCompressor() { return node({ threshold: param(), knee: param(), ratio: param(), attack: param(), release: param() }); },
+    createBufferSource() {
+      const source = node({ buffer: null, loop: false, stopped: false, offset: -1,
+        start(_: number, offset: number) { this.offset = offset; }, stop() { this.stopped = true; } });
+      sources.push(source); return source;
+    },
+  };
+  const audioContext = context as unknown as AudioContext;
+  const music = new Bgm((state, track, cutoff) => reports.push({ state, track, cutoff }), async (received, url) => {
+    assert.equal(received, audioContext); urls.push(url); return { duration: 200 } as AudioBuffer;
+  });
+  return { music, context, audioContext, sources, urls, gains, filters, reports, ramps, links };
 }
 
-test('user BGM primes two looped media streams, crossfades bosses and preserves main position', async () => {
-  const h = musicHarness(); h.music.setState(true, false, false); h.music.attach(h.context, {} as AudioNode);
-  await Promise.resolve();
-  assert.equal(h.media.length, 2); assert.ok(h.media.every(audio => audio.loop));
-  assert.equal(h.media[0].src, 'audio/main.m4a'); assert.equal(h.media[1].src, 'audio/boss.m4a');
-  assert.equal(h.media[0].paused, false); assert.equal(h.media[1].paused, true);
-  h.media[0].currentTime = 37; h.music.setState(true, true, false); await Promise.resolve();
-  assert.equal(h.gains[1].value, 0); assert.equal(h.gains[2].value, 1);
+test('buffer BGM uses relative MP3s, loops and crossfades for 1.5 seconds without redecoding', async () => {
+  const h = musicHarness(); h.music.setState(true, false, false); h.music.attach(h.audioContext, {} as AudioNode);
+  await h.music.ready;
+  assert.deepEqual(h.urls, ['./audio/bgm-main.mp3', './audio/bgm-boss.mp3']);
+  assert.equal(h.sources.length, 2); assert.ok(h.sources.every(source => source.loop));
+  h.context.currentTime = 37; h.music.setState(true, true, false);
+  assert.deepEqual(h.ramps.slice(-2), [{ type: 'linear', value: 0, time: 38.5 }, { type: 'linear', value: 1, time: 38.5 }]);
   assert.equal(h.reports.at(-1)!.track, 'boss');
-  h.music.setState(true, false, false); await Promise.resolve();
-  assert.equal(h.media[0].currentTime, 37); assert.equal(h.reports.at(-1)!.track, 'main');
+  h.music.setState(true, false, false);
+  assert.equal(h.sources.length, 2); assert.equal(h.reports.at(-1)!.track, 'main');
   h.music.setBlocked(true);
+  assert.ok(h.sources.every(source => source.stopped));
+  h.context.currentTime = 80; h.music.setBlocked(false);
+  assert.equal(h.sources[2].offset, 37); assert.equal(h.sources[3].offset, 37);
 });
 
-test('draft lowpass targets 600Hz without stopping music; selection reopens the filter', async () => {
-  const h = musicHarness(); h.music.setState(true, false, false); h.music.attach(h.context, {} as AudioNode); await Promise.resolve();
-  h.music.setState(true, false, true);
-  assert.equal(h.filters[0].type, 'lowpass'); assert.equal(h.filters[0].frequency.value, 600); assert.equal(h.media[0].paused, false);
-  h.music.setState(true, false, false); assert.equal(h.filters[0].frequency.value, 20000);
-  h.music.setBlocked(true); assert.ok(h.media.every(audio => audio.paused));
-  h.music.setState(true, true, false); assert.ok(h.media.every(audio => audio.paused));
-  h.music.setBlocked(false); await Promise.resolve(); assert.equal(h.media[1].paused, false);
-  h.music.setState(false, true, false); assert.ok(h.media.every(audio => audio.paused));
+test('one engine routes filtered BGM and unfiltered SFX through compressor then master; mute persists', async () => {
+  const h = musicHarness(), original = globalThis.AudioContext;
+  globalThis.AudioContext = class { constructor() { return h.context; } } as unknown as typeof AudioContext;
+  const stored = new Map<string, string>([[MUTE_STORAGE_KEY, 'true']]);
+  const storage = { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => { stored.set(key, value); } };
+  try {
+    h.context.state = 'suspended';
+    const engine = new AudioEngine(storage); await engine.unlock(); await engine.unlock();
+    assert.equal(h.context.resumes, 1); assert.equal(engine.master!.gain.value, 0);
+    assert.equal(engine.bgmBus!.gain.value, .35); assert.equal(engine.sfxBus!.gain.value, .8);
+    assert.ok(h.links.some(([from, to]) => from === engine.bgmBus && to === engine.filter));
+    const compressor = h.links.find(([from]) => from === engine.filter)![1];
+    assert.ok(h.links.some(([from, to]) => from === engine.sfxBus && to === compressor));
+    assert.ok(h.links.some(([from, to]) => from === compressor && to === engine.master));
+    assert.ok(h.links.some(([from, to]) => from === engine.master && to === h.context.destination));
+    engine.setMuffled(true); assert.deepEqual(h.ramps.at(-1), { type: 'exponential', value: 600, time: .25 });
+    engine.setMuffled(false); assert.deepEqual(h.ramps.at(-1), { type: 'exponential', value: 20000, time: .2 });
+    engine.setSystemMuted(true); engine.setSystemMuted(false); assert.equal(engine.master!.gain.value, 0);
+    engine.setUserMuted(false); assert.equal(engine.master!.gain.value, B.audio.masterGain);
+    engine.setSystemMuted(true); engine.setUserMuted(false); assert.equal(engine.master!.gain.value, 0);
+    engine.setUserMuted(true); engine.setSystemMuted(false); assert.equal(engine.master!.gain.value, 0);
+    assert.equal(new AudioEngine(storage).userMuted, true);
+    const denied = new AudioEngine({ getItem() { throw Error('denied'); }, setItem() { throw Error('denied'); } });
+    denied.setUserMuted(true); assert.equal(denied.userMuted, true);
+  } finally { globalThis.AudioContext = original; }
 });
 
-test('BGM autoplay rejection is handled and can be retried on the next gesture', async () => {
-  const h = musicHarness(); h.music.attach(h.context, {} as AudioNode); await Promise.resolve();
-  h.media[0].fail = true; h.music.setState(true, false, false); await Promise.resolve(); await Promise.resolve();
-  assert.equal(h.reports.at(-1)!.state, 'gesture-required');
-  h.media[0].fail = false; h.music.retry(); await Promise.resolve();
-  assert.equal(h.reports.at(-1)!.state, 'playing');
-  h.music.setBlocked(true);
+test('missing or undecodable BGM warns once per track and never rejects readiness', async () => {
+  const h = musicHarness(), original = console.warn, warnings: unknown[][] = [];
+  console.warn = (...args) => { warnings.push(args); };
+  try {
+    const music = new Bgm((state, track, cutoff) => h.reports.push({ state, track, cutoff }), async () => { throw new Error('decode/404'); });
+    music.setState(true, false, false); music.attach(h.audioContext, {} as AudioNode); await music.ready;
+    music.retry(); music.setState(true, true, true);
+    assert.equal(warnings.length, 2); assert.equal(h.sources.length, 0);
+    assert.equal(h.reports.at(-1)!.state, 'unavailable');
+  } finally { console.warn = original; }
+});
+
+test('BGM loading during system mute stays silent; one missing track falls back without churn', async () => {
+  const h = musicHarness(), original = console.warn; console.warn = () => {};
+  let finish!: (buffer: AudioBuffer) => void;
+  try {
+    const music = new Bgm(undefined, async (_, url) => {
+      if (url.includes('boss')) throw Error('missing');
+      return new Promise<AudioBuffer>(resolve => { finish = resolve; });
+    });
+    music.setState(true, true, false); music.attach(h.audioContext, {} as AudioNode); music.setBlocked(true);
+    finish({ duration: 10 } as AudioBuffer); await music.ready;
+    assert.equal(h.sources.length, 0); music.setBlocked(false);
+    assert.equal(h.sources.length, 1); assert.equal(h.gains[0].value, 1);
+    for (let i = 0; i < 100; i++) music.setState(true, true, false);
+    assert.equal(h.sources.length, 1);
+  } finally { console.warn = original; }
 });
 
 test('every UI selector exists and reward actions are disabled until SDK initialization', () => {

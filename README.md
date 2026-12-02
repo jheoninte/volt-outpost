@@ -11,9 +11,10 @@ Poki를 목표로 개발하는 Vite + TypeScript + Canvas 기지 방어 타이�
 ```sh
 npm install
 npm run dev          # http://127.0.0.1:5173/ · 명시적 DEV MOCK 광고
-npm test             # 자동 검사 64개
+npm test             # 자동 검사 65개
 npm run qa:visual    # 개발 서버의 데스크톱/모바일 13종 결정적 캡처
 npm run qa:micro     # 카드 전환/일시정지 + 움직이는 보스/부하 장면 검사
+npm run qa:audio     # 실제 MP3 디코딩/믹서/필터/음소거 브라우저 검사
 npm run qa:balance   # 광고·치트 없는 10웨이브 자동 구매 경로 측정
 npm run qa:soak      # 자동 검사 + 합성 15웨이브 완주/풀/메모리 검사
 npm run build        # dist/ · 외부 SDK 없이 광고 비활성
@@ -21,7 +22,7 @@ npm run build:poki   # dist-poki/ · Poki SDK 로더 포함, 실제 호스트 �
 npm run build:pages  # dist-pages/ · GitHub Pages 경로, 일반 공개 플레이용
 ```
 
-현재 빌드는 제공 음악 포함 압축 전 약 2.92MB입니다. 준비된 `release/VOLT-OUTPOST-poki.zip`은 Inspector 검토용 로컬 패키지이며 업로드/심사 통과를 의미하지 않습니다. BGM 두 곡은 패키지의 로컬 AAC 파일이며, 효과음은 절차적으로 생성합니다. 원격 에셋·폰트·음악 호스팅 의존성은 없습니다. Poki 빌드는 공식 SDK를 외부에서 로드합니다.
+현재 빌드는 제공 음악 포함 압축 전 약 2.83MB입니다. 준비된 `release/VOLT-OUTPOST-poki.zip`은 Inspector 검토용 로컬 패키지이며 업로드/심사 통과를 의미하지 않습니다. BGM 두 곡은 패키지의 로컬 MP3 파일이며, 효과음은 절차적으로 생성합니다. 원격 에셋·폰트·음악 호스팅 의존성은 없습니다. Poki 빌드는 공식 SDK를 외부에서 로드합니다.
 
 ## 플레이
 
@@ -30,7 +31,7 @@ npm run build:pages  # dist-pages/ · GitHub Pages 경로, 일반 공개 플레�
 - 개틀링·테슬라·냉각·레일건은 Lv.3/6에서 외형과 공격이 진화합니다. 드론은 수집/수리 각각 최대 5대입니다.
 - 수집 20콤보는 3초간 전장 전체 자석 피버를 발동합니다.
 - 웨이브 종료 시 카드 3장 중 클릭/터치/1·2·3으로 선택. 5웨이브마다 보스, 3/6웨이브 후 확장과 채굴기 해금.
-- Esc/일시정지 버튼, 음소거 버튼 지원. 탭을 떠나면 정지합니다. 오디오는 브라우저 정책에 따라 첫 키/터치 후 시작합니다. 일반/보스 BGM이 전환되며 카드 선택 중에는 메인 곡에만 600Hz 로우패스를 적용합니다.
+- Esc/일시정지 버튼, M/음소거 버튼 지원. 음소거 설정은 재접속해도 유지합니다. 탭을 떠나면 정지·출력 차단합니다. 첫 키/터치 후 버퍼 BGM이 시작되고 일반/보스는 1.5초 크로스페이드합니다. 카드/수동 일시정지 중에는 BGM에만 600Hz 로우패스를 적용합니다.
 - 카드 재추첨/보스 3장 모두/3분 스크랩 2배/긴급 수리·실드를 보상 광고에 연결했습니다. 개발 중에는 DEV MOCK을 표시하며 실제 광고나 수익이 발생하지 않습니다. 취소·실패·SDK 미연결 시 보상을 지급하지 않습니다.
 
 ## 폴리싱과 검증 상태
@@ -49,7 +50,7 @@ npm run build:pages  # dist-pages/ · GitHub Pages 경로, 일반 공개 플레�
 최신 비주얼은 **네이비 금속 배경 오프스크린 캐시, 가산 네온 발광, 4프레임 탄환 잔상, 탄성 반동·탄피, 60ms 피격 플래시, 치명타 숫자, 방향성 흔들림, 코어 위험 비네팅**을 포함합니다. 개발 전용 `/?qa=juice`로 적 100기/탄환 320발 이상의 부하 장면을 실행할 수 있습니다. 로컬 브라우저의 해당 장면에서 약 60fps를 확인했습니다. 측정 조건과 기기 제한은 `docs/visual-juice.md`를 참고하세요.
 
 
-사용자가 제공한 main.m4a / boss battle.m4a를 게임 BGM으로 연결했습니다. 원본 전체 길이를 보존한 AAC 경량화, 350ms 전환, 스트리밍·정지·광고 복구는 `docs/audio.md`를 참고하세요.
+사용자가 제공한 main.m4a / boss battle.m4a를 상대 경로 MP3로 변환해 연결했습니다. 원본 전체 길이, AudioBuffer 루프, 공유 컨텍스트/압축기, 필터·음소거·광고 복구와 PCM 메모리 조건은 [오디오 엔진 기록](docs/audio-buffer.md)을 참고하세요.
 
 시각 폴리싱 스킬은 `.agents/skills/volt-outpost-visuals/SKILL.md`(Codex), `.claude/skills/volt-outpost-visuals/SKILL.md`(Claude Code)에 동일하게 저장했습니다. 최초 `npm run qa:visual:install` 후 개발 서버에서 `npm run qa:visual`을 실행하면 `.visual-qa/current/`에 스크린샷과 report.json이 생성됩니다. QA 씬 주소는 `/?qaScene=combat`, `/?qaScene=evolution`, `/?qaScene=cards`이며 개발 빌드에서만 동작합니다. 수정 전후 결함과 검사 조건은 [시각 QA 기록](docs/visual-qa.md)을 참고하세요.
 

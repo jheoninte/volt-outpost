@@ -13,6 +13,7 @@
     "qa:balance": "npm test && node scripts/balance-report.mjs",
     "qa:visual": "node scripts/capture-visuals.mjs",
     "qa:micro": "node scripts/qa-micro.mjs",
+    "qa:audio": "node scripts/qa-audio.mjs",
     "qa:visual:install": "node scripts/capture-visuals.mjs --install",
     "preview": "vite preview --host 127.0.0.1"
   },
