@@ -29,7 +29,7 @@ npm run ios:sync
 npm run ios:open
 ```
 
-Xcode에서 `App` 타깃의 Signing & Capabilities → Team에 자신의 Apple Developer 팀을 지정합니다. 번들 ID는 초기값 `com.jheoninte.voltoutpost`입니다. 계정에서 사용 가능한지 확인하고 필요하면 **첫 등록 전에** `capacitor.config.ts`의 appId와 Xcode의 Debug/Release Bundle Identifier를 함께 변경합니다. `npm run ios:sync`는 기존 Xcode 번들 ID를 자동으로 바꾸지 않습니다.
+Xcode에서 `App` 타깃의 Signing & Capabilities → Team에 자신의 Apple Developer 팀을 지정합니다. 번들 ID는 App Store Connect에 등록된 `com.interest.voltoutpost`입니다. Apple Developer 팀은 `79978S7426`이며 앱의 Apple ID는 `6842262364`입니다. 계정에서 사용 가능한지 확인하고 필요하면 **첫 등록 전에** `capacitor.config.ts`의 appId와 Xcode의 Debug/Release Bundle Identifier를 함께 변경합니다. `npm run ios:sync`는 기존 Xcode 번들 ID를 자동으로 바꾸지 않습니다.
 
 Simulator 또는 연결한 iPhone을 선택하고 실행합니다. iPhone 진동은 네이티브 Haptics 플러그인을 사용하므로 Safari의 웹 진동 미지원과 무관합니다. iPad/Simulator처럼 진동 모터가 없는 환경에서는 피드백이 없을 수 있습니다. 앱을 떠나면 입력·음악·시뮬레이션이 정지하고 돌아와도 수동 재개를 유지합니다. 세로·가로 방향을 지원합니다. 현재 iOS 앱 빌드의 광고는 비활성화되어 있습니다.
 
@@ -53,4 +53,16 @@ Simulator 또는 연결한 iPhone을 선택하고 실행합니다. iPhone 진동
 
 - Windows에서 `npm run ios:sync`의 TypeScript 검사·웹 빌드·iOS 프로젝트/플러그인 동기화 완료.
 - Capacitor CLI 8은 Node 22와 맞추고, CLI가 사용하는 tar는 보안 수정이 반영된 8.1 이상으로 override했습니다.
-- Xcode 네이티브 컴파일·실기기 플레이·서명·Archive·TestFlight/App Store 업로드는 이 Windows 환경에서 수행하지 않았습니다.
+- 초기 Windows 준비 단계에서는 네이티브 검증을 수행하지 않았으며, 이후 Mac 검증 결과는 아래에 기록합니다.
+
+## 2026-12-03 Mac 빌드 확인
+
+- GitHub `codex/ios-app`의 `9253147`을 동기화했으며 기본 브랜치의 최신 커밋 `caba873`을 포함합니다.
+- `npm ci`: 의존성 설치, 감사 결과 취약점 0개.
+- `npm test`: 100개 통과.
+- `npm run ios:sync`: TypeScript 검사, 프로덕션 웹 빌드 및 네이티브 리소스 동기화 통과.
+- Xcode 27.2 (27B52), iOS 27.2 SDK로 arm64 Release Archive 성공.
+- 기존 App Store Connect 앱에 맞춰 번들 ID와 개발자 팀을 설정했습니다.
+- 로컬 Archive: `.qa/release/VOLT-OUTPOST-TestFlight.xcarchive`. 배포 로그: `.qa/release/upload.log`.
+- 실제 iPhone에서 플레이/오디오/진동을 확인하는 단계는 별도로 남아 있습니다.
+- 2026-12-03 12:46 JST: Xcode `-exportArchive`의 App Store Connect 업로드 성공 (`EXPORT SUCCEEDED`). 버전 `1.0 (1)`, 번들 ID `com.interest.voltoutpost`. Apple 서버에서 후처리 중.

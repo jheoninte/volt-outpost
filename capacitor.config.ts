@@ -1,8 +1,8 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  // Reserve this identifier in the Apple Developer account before first submission.
-  appId: 'com.jheoninte.voltoutpost',
+  // Matches the existing VOLT OUTPOST app in App Store Connect.
+  appId: 'com.interest.voltoutpost',
   appName: 'VOLT OUTPOST',
   webDir: 'dist-ios',
   backgroundColor: '#111d24',
