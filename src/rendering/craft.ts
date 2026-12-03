@@ -14,7 +14,7 @@ export function lightningPoints(x: Float32Array,y: Float32Array,sx: number,sy: n
   displace(x,y,0,6,dx/length,dy/length,Math.min(18,length*.11),Math.floor((time+1e-9)*30),seed);
 }
 
-/** Single fixed world canvas. Only new marks and wave boundaries touch its pixels. */
+/** Persistent death/explosion marks only; rail cuts fade separately on the simulation clock. */
 export class BattleScars {
   readonly decalCanvas: Surface;
   private readonly ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -26,18 +26,15 @@ export class BattleScars {
     if(this.revision!==game.craft.revision){c.clearRect(0,0,B.worldSize,B.worldSize);this.revision=game.craft.revision;this.serial=0;this.stamps=0;this.wave=game.wave.number;}
     if(this.wave!==game.wave.number){this.fade(.08);this.wave=game.wave.number;}
     for(const mark of game.craft.scars.items){
-      if(!mark.active||mark.serial<=this.serial)continue;
+      if(!mark.active||mark.kind===2||mark.serial<=this.serial)continue;
       c.save();c.globalAlpha=mark.kind===1?.15:.21;
-      if(mark.kind===2){
-        c.strokeStyle='#160e0b';c.lineWidth=5;c.beginPath();c.moveTo(mark.x,mark.y);c.lineTo(mark.endX,mark.endY);c.stroke();
-      }else{
-        c.translate(mark.x,mark.y);c.rotate(mark.angle);c.fillStyle=mark.kind===1?'#111b20':'#080d13';
-        c.beginPath();
-        for(let i=0;i<9;i++){const angle=i*Math.PI*2/9,r=mark.size*(.66+.23*Math.sin(i*17.3+mark.serial));const x=Math.cos(angle)*r,y=Math.sin(angle)*r*.53;if(i===0)c.moveTo(x,y);else c.lineTo(x,y);}
-        c.closePath();c.fill();
-        if(mark.serial%3===0){c.beginPath();c.ellipse(mark.size*.4,-3,mark.size*.28,mark.size*.17,.4,0,Math.PI*2);c.fill();}
-        c.fillStyle='#080c12';c.fillRect(-mark.size*.7,-2,mark.size*.9,3);
-      }c.restore();this.stamps++;
+      c.translate(mark.x,mark.y);c.rotate(mark.angle);c.fillStyle=mark.kind===1?'#111b20':'#080d13';
+      c.beginPath();
+      for(let i=0;i<9;i++){const angle=i*Math.PI*2/9,r=mark.size*(.66+.23*Math.sin(i*17.3+mark.serial));const x=Math.cos(angle)*r,y=Math.sin(angle)*r*.53;if(i===0)c.moveTo(x,y);else c.lineTo(x,y);}
+      c.closePath();c.fill();
+      if(mark.serial%3===0){c.beginPath();c.ellipse(mark.size*.4,-3,mark.size*.28,mark.size*.17,.4,0,Math.PI*2);c.fill();}
+      c.fillStyle='#080c12';c.fillRect(-mark.size*.7,-2,mark.size*.9,3);
+      c.restore();this.stamps++;
       if(this.stamps%64===0)this.fade(.045);
     }
     this.serial=game.craft.serial;
@@ -48,6 +45,10 @@ export class BattleScars {
 
 export function drawCraftGround(c: CanvasRenderingContext2D,game: Game,scale: number): void {
   c.save();
+  for(const mark of game.craft.scars.items)if(mark.active&&mark.kind===2){
+    c.globalAlpha=.21*Math.max(0,mark.life/B.caliber.railScarSeconds);
+    c.strokeStyle='#160e0b';c.lineWidth=5;c.beginPath();c.moveTo(mark.x,mark.y);c.lineTo(mark.endX,mark.endY);c.stroke();
+  }
   for(const h of game.craft.heat.items)if(h.active){
     c.globalAlpha=Math.min(.7,h.life/2.5);c.strokeStyle=h.life>1.7?'#FB923C':h.life>.8?'#a8462d':'#61292a';c.lineWidth=3;
     c.beginPath();c.moveTo(h.x,h.y);c.lineTo(h.endX,h.endY);c.stroke();

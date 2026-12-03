@@ -80,7 +80,7 @@ export const BALANCE = {
     magnetSpeed: 160,
     acceleration: 1300,
     collectRadius: 16,
-    palette: { glow: '#ff982f', rim: '#e97721', body: '#ffbf3c', core: '#fff0a3', trail: '#ffb33c', pickup: '#ffd16b' },
+    palette: { glow: '#ff456f', rim: '#d93862', body: '#ff6b4a', core: '#ffb4a8', trail: '#ff7856', pickup: '#ff8b9f' },
   },
   fever: { comboCount: 20, comboWindow: 1.25, duration: 3, auraRadius: 55 },
   // 수리 드론 최대 3기 × 1.6 HP/s = 4.8 HP/s (보스 24 DPS 대비 보조 역할 유지, 불사 방지)
@@ -145,6 +145,7 @@ export const BALANCE = {
     teslaSeconds: 0.12,
     teslaSparkSeconds: 0.1,
     railBeamSeconds: 0.28,
+    railScarSeconds: 4,
     railKick: 10,
     railHitStop: 0.04,
   },
@@ -337,7 +338,7 @@ export function bossHp(wave: number): number {
 
 export const SCRAP_GRADES = [
   { multiplier: 1, palette: BALANCE.scrap.palette, glowIndex: 0, size: 1 },
-  { multiplier: 5, palette: { glow: '#ffb326', rim: '#ed8b16', body: '#ffda5c', core: '#fff6c9', trail: '#ffce4b', pickup: '#ffe18a' }, glowIndex: 0, size: 1.3 },
+  { multiplier: 5, palette: { glow: '#ff456f', rim: '#d82e69', body: '#ff4f90', core: '#ffd0df', trail: '#ff65a3', pickup: '#ff9ec5' }, glowIndex: 0, size: 1.3 },
   { multiplier: 20, palette: { glow: '#bc7aff', rim: '#8a4ce0', body: '#c292ff', core: '#ffe8ff', trail: '#d4a8ff', pickup: '#e0b5ff' }, glowIndex: 2, size: 1.55 },
 ] as const;
 

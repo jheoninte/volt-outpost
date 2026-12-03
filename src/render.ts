@@ -172,8 +172,6 @@ function mech(): void {
   if(player.intake>0){ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=(reducedMotion?.18:.5)*player.intake/B.micro.intakeSeconds;art.draw(ctx,32,0,player.recoil*.35,88);ctx.restore();}
   if(player.muzzle>0){ctx.fillStyle='#fff0bb';ctx.beginPath();ctx.moveTo(3,-27);ctx.lineTo(0,-40);ctx.lineTo(7,-35);ctx.lineTo(10,-44);ctx.lineTo(15,-29);ctx.closePath();ctx.fill();}
   ctx.restore();
-  ctx.strokeStyle='#f1d498';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(player.x,player.y+18,26,11,0,0,Math.PI*2);ctx.stroke();
-  ctx.fillStyle='#f1d498';ctx.beginPath();ctx.moveTo(player.x-5,player.y+36);ctx.lineTo(player.x+5,player.y+36);ctx.lineTo(player.x,player.y+29);ctx.closePath();ctx.fill();
 }
 function drawPads(): void {
   for(const pad of game.pads){

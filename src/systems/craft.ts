@@ -7,7 +7,7 @@ export type WeaponSound = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | CombatSoundKind; // Ga
 
 /** Cosmetic RNG and bounded craft state never consume the economy/combat random stream. */
 export class Craft {
-  readonly scars = new ObjectPool(128, () => ({ active: false as boolean, serial: 0, x: 0, y: 0, endX: 0, endY: 0, size: 0, angle: 0, kind: 0 }));
+  readonly scars = new ObjectPool(128, () => ({ active: false as boolean, serial: 0, x: 0, y: 0, endX: 0, endY: 0, size: 0, angle: 0, kind: 0, life: 0 }));
   readonly bits = new ObjectPool(192, () => ({ active: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, maxLife: 0, size: 0, angle: 0, spin: 0, kind: 0 }));
   readonly heat = new ObjectPool(24, () => ({ active: false, x: 0, y: 0, endX: 0, endY: 0, life: 0, flash: 0, serial: 0 }));
   readonly stamps = new ObjectPool(8, () => ({ active: false, x: 0, y: 0, life: 0, kind: 0 }));
@@ -51,6 +51,7 @@ export class Craft {
     const mark = this.scars.items[this.serial % this.scars.items.length];
     mark.active = true; mark.serial = ++this.serial; mark.x=x;mark.y=y;mark.endX=endX;mark.endY=endY;
     mark.size=size;mark.kind=kind;mark.angle=this.random()*Math.PI*2;
+    mark.life=kind===2?B.caliber.railScarSeconds:0;
   }
   leak(x: number,y: number): void {
     for(let kind=0;kind<2;kind++){
@@ -95,6 +96,7 @@ export class Craft {
     this.soundTime+=dt;
     this.bannerTime=Math.max(0,this.bannerTime-dt);
     this.trauma=Math.max(0,this.trauma-dt*2.6);
+    for(const mark of this.scars.items)if(mark.active&&mark.kind===2){mark.life-=dt;if(mark.life<=0)mark.active=false;}
     this.kickVX+=(-260*this.kickX-26*this.kickVX)*dt;this.kickVY+=(-260*this.kickY-26*this.kickVY)*dt;
     this.kickX+=this.kickVX*dt;this.kickY+=this.kickVY*dt;
     for(const bit of this.bits.items)if(bit.active){

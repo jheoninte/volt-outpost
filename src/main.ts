@@ -2,6 +2,7 @@ import { CombatSound } from './systems/craft';
 import './style.css';
 import { BALANCE as B } from './config/balance';
 import { Input } from './core/input';
+import { Haptics } from './core/haptics';
 import { Game } from './systems/game';
 import { createRenderer } from './render';
 import { CARDS, RARITIES } from './config/cards';
@@ -41,6 +42,15 @@ const metrics = import.meta.env.DEV ? new FrameMetrics() : null;
 const sfx = new Sfx((state, track, cutoff) => {
   canvas.dataset.bgmState = state; canvas.dataset.bgmTrack = track; canvas.dataset.bgmFilterHz = String(cutoff);
 });
+const haptics = new Haptics();
+const hapticsButton = document.querySelector<HTMLButtonElement>('#haptics')!;
+function refreshHaptics(): void {
+  hapticsButton.hidden = !haptics.supported;
+  hapticsButton.textContent = `진동 ${haptics.enabled ? '켜짐' : '꺼짐'}`;
+  hapticsButton.setAttribute('aria-pressed', String(haptics.enabled));
+}
+hapticsButton.addEventListener('click', () => { haptics.toggle(); refreshHaptics(); });
+refreshHaptics();
 let sdk: PokiClient;
 let initializing = true, adBlocked = false;
 const adStatus = document.querySelector<HTMLElement>('#ad-status')!;
@@ -85,6 +95,7 @@ function syncActivity(): void {
   }
   const playing = !initializing && !adBlocked && !paused && !game.gameOver && !game.draft.active;
   sdk?.setPlaying(playing); sfx.setBlocked(adBlocked || focusLost || game.gameOver || initializing || document.hidden);
+  haptics.setBlocked(adBlocked || focusLost || paused || game.gameOver || initializing || document.hidden);
   let charge=0;for(const pad of game.pads)if(pad.charging)charge=Math.max(charge,pad.charge);
   sfx.setCombatPaused(paused||adBlocked||game.draft.active||game.gameOver||initializing,charge);
 }
@@ -145,6 +156,7 @@ function refreshDraft(): void {
 function chooseCard(slot: number): void {
   if (paused || adBlocked || initializing || !game.draft.active || selectedSlot >= 0) return;
   selectedSlot = slot; selectedRevision = game.draft.revision; selectionTime = B.micro.cardExitSeconds;
+  haptics.pulse('card');
   draftModal.classList.add('draft-choosing');
   for (let i = 0; i < cardButtons.length; i++) {
     cardButtons[i].classList.toggle('selected', i === slot); cardButtons[i].disabled = true;
@@ -181,7 +193,7 @@ window.addEventListener('keydown', event => {
     event.preventDefault(); chooseCard(Number(event.code.slice(-1)) - 1);
   }
 });
-document.addEventListener('pointerdown', () => { void sfx.unlock(); });
+document.addEventListener('pointerdown', () => { void sfx.unlock(); haptics.unlock(); });
 function refreshMute(): void {
   muteButton.textContent = muted ? '♪×' : '♪';
   muteButton.setAttribute('aria-label', muted ? '소리 켜기' : '음소거'); muteButton.setAttribute('aria-pressed', String(muted));
@@ -206,6 +218,7 @@ function setPaused(value: boolean): void {
   if (adBlocked && !value) return;
   if (game.gameOver && !value) return;
   paused = value; input.clear(); accumulator = 0; previousTime = performance.now();
+  haptics.setBlocked(value || adBlocked || focusLost || game.gameOver || initializing || document.hidden);
   overlay.hidden = !value;
   pauseButton.textContent = value ? '▶' : 'Ⅱ';
   pauseButton.setAttribute('aria-label', value ? '계속하기' : '일시정지');
@@ -295,7 +308,9 @@ function frame(now: number): void {
     if (!stopped) game.evolutionSlow = Math.max(0, game.evolutionSlow - delta);
     accumulator += stopped ? 0 : delta * timeScale;
     while (accumulator >= B.fixedDt) {
+      const coreBefore = game.coreHp;
       input.update(); game.update(B.fixedDt, input.x, input.y); stress?.update(); view.updateCamera(B.fixedDt);
+      if (game.coreHp < coreBefore) haptics.pulse('damage');
       accumulator -= B.fixedDt;
       if (game.draft.active) { accumulator = 0; input.clear(); refreshDraft(); updateHud(); break; }
       if (game.gameOver) {
@@ -317,14 +332,17 @@ function frame(now: number): void {
     // Process boss destruction before routine effects can occupy the mixer's voices.
     for(let priority=0;priority<2;priority++)for(let serial=Math.max(weaponSoundCursor+1,last-game.craft.sounds.items.length+1);serial<=last;serial++){
       const event=game.craft.sounds.items[(serial-1)%game.craft.sounds.items.length];
-      if(event.serial===serial&&(event.kind===CombatSound.bossExplosion)===(priority===0))sfx.weapon(event.kind,event.value);
+      if(event.serial===serial&&(event.kind===CombatSound.bossExplosion)===(priority===0)){
+        sfx.weapon(event.kind,event.value);
+        if(event.kind===CombatSound.bossExplosion)haptics.pulse('boss');
+      }
     }weaponSoundCursor=last;
     if (game.shotSerial !== shots) { sfx.shot(); shots = game.shotSerial; }
     if (game.pickupSerial !== pickups) { sfx.pickup(game.pickupPitch); pickups = game.pickupSerial; }
-    if (game.evolutionSerial !== evolutions) { sfx.evolution(); evolutions = game.evolutionSerial; }
+    if (game.evolutionSerial !== evolutions) { sfx.evolution(); haptics.pulse('evolution'); evolutions = game.evolutionSerial; }
     if (game.waveSerial !== waves) { sfx.wave(); waves = game.waveSerial; }
     if (game.depositSerial !== deposits) { sfx.buildTick(game.depositProgress); deposits = game.depositSerial; }
-    if (game.purchases !== purchases) { sfx.buildComplete(); purchases = game.purchases; }
+    if (game.purchases !== purchases) { sfx.buildComplete(); haptics.pulse('build'); purchases = game.purchases; }
   }
   syncActivity();
   sfx.music(!adBlocked && !initializing && !game.gameOver, game.wave.isBoss && game.wave.phase === 'combat', game.draft.active || paused);

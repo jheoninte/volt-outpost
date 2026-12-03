@@ -18,7 +18,7 @@ import { prepareVisualScene, visualRandom, visualSceneName } from '../src/qa/vis
 import { CameraSpring, buildPopScale } from '../src/core/microJuice';
 import { barrelKick } from '../src/entities/turret';
 import { CombatSound } from '../src/systems/craft';
-import { BattleScars, lightningPoints } from '../src/rendering/craft';
+import { BattleScars, lightningPoints, drawCraftGround } from '../src/rendering/craft';
 import './pushPull.test.js';
 
 function seeded(seed = 7) { return () => { seed = (Math.imul(seed, 1664525) + 1013904223) | 0; return (seed >>> 0) / 4294967296; }; }
@@ -914,6 +914,25 @@ test('Tesla residue, rail heat and camera kick have distinct timed lifetimes', (
   assert.equal(g.craft.railSerial,1);assert.equal(g.hitStop,0);assert.ok(g.craft.heat.items.some(h=>h.active));
   assert.ok(Math.abs(g.craft.kickY)>0);rail.level=0;tick(g,2.6);
   assert.ok(g.craft.heat.items.every(h=>!h.active));assert.ok(g.craft.scars.items.some(s=>s.active&&s.kind===2));
+  tick(g,1.5);assert.ok(g.craft.scars.items.every(s=>!s.active||s.kind!==2));
+});
+
+test('rail cuts fade independently, never enter the permanent cache, and expire while other marks remain', () => {
+  const g=setup();let strokes=0,alpha=0;
+  const paint=new Proxy({globalAlpha:1}, {get:(target,key)=>key==='globalAlpha'?target.globalAlpha:()=>{if(key==='stroke'){strokes++;alpha=target.globalAlpha;}},set:(target,key,value)=>{if(key==='globalAlpha')target.globalAlpha=value;return true;}});
+  const image={width:1600,height:1600,getContext:()=>paint} as unknown as OffscreenCanvas;
+  const cache=new BattleScars(image);
+  g.craft.rail(100,100,400,100,0);g.craft.heat.clear();
+  cache.sync(g);assert.equal(cache.stamps,0);assert.equal(strokes,0);
+  const draw=()=>drawCraftGround(paint as unknown as CanvasRenderingContext2D,g,1);
+  draw();assert.equal(strokes,1);assert.equal(alpha,.21);
+  g.craft.update(2);draw();assert.equal(alpha,.105);
+  g.craft.scar(100,150,3,2,400,150);draw();assert.equal(alpha,.21);
+  g.draft.active=true;tick(g,5);draw();assert.equal(alpha,.21);g.draft.active=false;
+  g.craft.update(2.01);strokes=0;draw();assert.equal(strokes,1);
+  g.craft.update(2);strokes=0;draw();assert.equal(strokes,0);
+  g.craft.scar(200,200,20);cache.sync(g);assert.equal(cache.stamps,1);
+  g.reset();assert.ok(g.craft.scars.items.every(s=>!s.active));
 });
 
 test('persistent scar cache paints only new marks, fades at wave boundaries and clears only on run reset', () => {
