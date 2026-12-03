@@ -10,7 +10,7 @@
     "build:pages": "tsc --noEmit && vite build --base=/volt-outpost/ --outDir dist-pages",
     "test": "node scripts/test.mjs",
     "qa:soak": "npm test && node --expose-gc scripts/soak.mjs",
-    "qa:balance": "npm test && node scripts/balance-report.mjs",
+    "qa:balance": "npm test && node scripts/balance-values.mjs && node scripts/balance-report.mjs",
     "qa:visual": "node scripts/capture-visuals.mjs",
     "qa:micro": "node scripts/qa-micro.mjs",
     "qa:audio": "node scripts/qa-audio.mjs",

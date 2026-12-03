@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Game, CENTER } from '../src/systems/game';
-import { BALANCE as B, evolutionTier, enemyHp, turretPower, bossHp, scrapGrade, SCRAP_GRADES, type PadKind } from '../src/config/balance';
+import { BALANCE as B, evolutionTier, enemyHp, turretPower, bossHp, scrapGrade, SCRAP_GRADES, SCRAP_DROPS, WAVE_PACING, padCost, PAD_DEFINITIONS, type PadKind } from '../src/config/balance';
 import { ObjectPool } from '../src/core/pool';
 import { CARDS } from '../src/config/cards';
 import { CardDraft } from '../src/systems/cardDraft';
@@ -64,9 +64,9 @@ test('pool is bounded, reuses the same objects, and clears without reallocating'
 });
 
 test('first build consumes exactly its cost, with no repeat purchase until exit', () => {
-  const g = setup(), p = g.pads[0];
+  const g = setup(), p = g.pads[0]; g.grantScrap(5);
   g.player.x = p.x; g.player.y = p.y; tick(g, 2);
-  assert.equal(p.level, 1); assert.equal(g.wallet, B.economy.startingScrap - p.baseCost);
+  assert.equal(p.level, 1); assert.equal(g.wallet, B.economy.startingScrap + 5 - p.baseCost);
   assert.equal(g.spent, p.baseCost); assert.equal(p.paid, 0); assert.equal(g.builtCount, 1);
   g.wallet += 100; tick(g, 3); assert.equal(p.level, 1);
   g.player.x = p.x - 70; tick(g, B.fixedDt); g.player.x = p.x; tick(g, p.cost * B.economy.depositInterval + 0.1);
@@ -122,7 +122,7 @@ test('multiple collectors cannot double-claim or double-credit currency', () => 
   for (let i = 0; i < 10; i++) g.dropScrap(CENTER - 240 + i * 10, CENTER - 200);
   tick(g, 30);
   assert.equal(g.wallet - before, 10 * B.scrap.piecesPerEnemy * B.scrap.value);
-  assert.equal(g.drones.items.filter(d => d.active).length, 5);
+  assert.equal(g.drones.items.filter(d => d.active).length, B.drone.capacityPerKind);
 });
 
 test('repair drones cap at maximum HP and lethal core hits cannot be resurrected', () => {
@@ -130,6 +130,48 @@ test('repair drones cap at maximum HP and lethal core hits cannot be resurrected
   tick(g, 5); assert.equal(g.coreHp, g.coreMax);
   g.coreHp = 1; const e = enemy(g, CENTER + 40, CENTER); e.attack = 0;
   tick(g, B.fixedDt); assert.equal(g.gameOver, true); assert.equal(g.coreHp, 0);
+});
+
+test('maximum repair fleet heals 4.8 HP/s but cannot cancel boss contact damage', () => {
+  const g = setup(); g.wallet = 10000;
+  for (let i = 0; i < B.drone.capacityPerKind + 1; i++) buy(g, 'repair');
+  assert.equal(g.pads.find(p => p.kind === 'repair')!.level, 3);
+  assert.equal(g.drones.items.filter(d => d.active).length, 3);
+  g.player.x = CENTER + 250; g.player.y = CENTER + 250;
+  g.coreHp = 200; tick(g, 1);
+  assert.ok(Math.abs(g.coreHp - 204.8) < 1e-8);
+  g.wave.number = 5; g.spawn('boss');
+  const boss = g.enemies.items.find(e => e.active)!;
+  boss.arrival = 0; boss.x = CENTER; boss.y = CENTER - 78; boss.speed = 0; boss.attack = 0;
+  const before = g.coreHp; tick(g, 3);
+  assert.ok(g.coreHp < before, `boss must outdamage repairs: ${before} -> ${g.coreHp}`);
+});
+
+test('post-evolution upgrades reach Lv8 with normal power growth and then stop charging', () => {
+  const g = setup(); g.wallet = 10000;
+  for (let i = 0; i < 8; i++) buy(g, 'gatling');
+  const p = g.pads[0]; assert.equal(p.level, 8); assert.equal(evolutionTier(p.level), 2);
+  assert.ok(Math.abs(turretPower(8) / turretPower(6) - 1.22 ** 2) < 1e-9);
+  const wallet = g.wallet; buy(g, 'gatling');
+  assert.equal(p.level, 8); assert.equal(g.wallet, wallet);
+  p.kind = 'core'; p.level = p.limit;
+  assert.equal(p.cost, B.core.repairCost);
+  g.coreHp -= 100; buy(g, 'core');
+  assert.equal(g.wallet, wallet - B.core.repairCost); assert.equal(g.coreHp, g.coreMax);
+});
+
+test('opening requires earned scrap; spawn cleanup gaps, global labels and boss rewards follow the rebalance', () => {
+  const g = setup(); assert.ok(g.wallet < g.pads[0].cost);
+  let total = 0;
+  const cumulative = Array.from({ length: 6 }, (_, level) => total += padCost(15, level));
+  assert.deepEqual(cumulative, [15, 36, 67, 111, 175, 267]);
+  for (const pace of WAVE_PACING) assert.ok(pace.targetSeconds - pace.spawnSeconds >= 5 && pace.targetSeconds - pace.spawnSeconds <= 7);
+  assert.ok(PAD_DEFINITIONS.every(p => /^[A-Z ]+$/.test(p.label)));
+  g.wave.number = 5; g.spawn('boss'); const boss = g.enemies.items.find(e => e.active)!;
+  assert.equal(boss.hp, bossHp(5)); boss.arrival = 0; g.damageEnemy(boss, Infinity);
+  const drops = g.scraps.items.filter(s => s.active);
+  assert.equal(drops.length, SCRAP_DROPS.bossPieces);
+  assert.equal(drops.reduce((sum, s) => sum + s.value, 0), 180);
 });
 
 test('gatling evolves to twin/quad barrels and only every fifth round explodes', () => {
@@ -519,7 +561,7 @@ test('slowed Tesla targets receive critical numeric popups', () => {
 });
 
 test('bullet trails and casing pools remain bounded and expire after shooting stops', () => {
-  const g = setup(); enemy(g, g.player.x + 300, g.player.y, 1000); g.player.cooldown = 0;
+  const g = setup(); enemy(g, g.player.x + 250, g.player.y, 1000); g.player.cooldown = 0;
   tick(g, B.fixedDt); g.player.cooldown = Infinity;
   assert.ok(g.casings.items.some(c => c.active)); assert.ok(g.trails.items.some(t => t.active));
   g.bullets.clear(); tick(g, B.fixedDt * 3); assert.ok(g.trails.items.some(t => t.active));
@@ -667,7 +709,7 @@ test('HP curve changes from 1.18 to 1.22 after W5; costs and evolution jumps fol
   }
   const g = setup();
   assert.deepEqual(g.pads.slice(0, 5).map(p => p.cost), [15, 15, 25, 25, 40]);
-  g.pads[0].level = 1; assert.equal(g.pads[0].cost, Math.floor(15 * 1.35));
+  g.pads[0].level = 1; assert.equal(g.pads[0].cost, Math.floor(15 * B.economy.costGrowth));
   assert.ok(Math.abs(turretPower(2) / turretPower(1) - 1.22) < 1e-9);
   assert.ok(Math.abs(turretPower(3) / turretPower(2) - 1.6) < 1e-9);
   assert.ok(Math.abs(turretPower(6) / turretPower(5) - 1.6) < 1e-9);
