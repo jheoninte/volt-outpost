@@ -15,6 +15,10 @@ import { visualSceneName, visualRandom, prepareVisualScene } from './qa/visualSc
 import { workshopArt } from './rendering/workshopArt';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
+const app = document.querySelector<HTMLElement>('#app')!;
+for (const event of ['contextmenu', 'selectstart', 'dragstart']) {
+  app.addEventListener(event, event => event.preventDefault());
+}
 const ctx = canvas.getContext('2d', { alpha: false })!;
 const healthText = document.querySelector<HTMLElement>('#core-health')!;
 const healthFill = document.querySelector<HTMLElement>('#core-fill')!;

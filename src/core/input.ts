@@ -16,6 +16,7 @@ export class Input {
     });
     window.addEventListener('keyup', event => this.keys.delete(event.code));
     canvas.addEventListener('pointerdown', event => {
+      event.preventDefault();
       if (this.pointerId !== null || event.button !== 0) return;
       const bounds = canvas.getBoundingClientRect();
       this.pointerId = event.pointerId;
