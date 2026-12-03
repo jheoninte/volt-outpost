@@ -13,6 +13,7 @@ export class Sfx {
   private lastPickup = -1;
   private voices = 0;
   private lastTesla = -1;
+  private lastPing = -1; private lastEmp = -1;
   private lastCard = -1;
   private lastEvolution = -1;
   private lastWave = -1;
@@ -109,7 +110,9 @@ export class Sfx {
     this.tone(65*pitch,35*pitch,.12,'sine',.13,.045);
   }
   weapon(kind: WeaponSound,value: number): void {
-    if(kind===0)this.shot();else if(kind===1)this.tesla(value);else if(kind===2)this.cryo();else if(kind===3)this.shatter();else if(kind===4)this.railCharge();else this.railFire();
+    if(kind===0)this.shot();else if(kind===1)this.tesla(value);else if(kind===2)this.cryo();else if(kind===3)this.shatter();else if(kind===4)this.railCharge();else if(kind===5)this.railFire();
+    else if(kind===6){const now=this.context?.currentTime??0;if(this.combatPaused||now-this.lastPing<.06)return;this.lastPing=now;const pitch=.93+Math.random()*.14;this.tone(2200*pitch,1300*pitch,.045,'triangle',.10);}
+    else {const now=this.context?.currentTime??0;if(this.combatPaused||now-this.lastEmp<.1)return;this.lastEmp=now;this.noiseTap(.12,.12,850,1);this.tone(420,90,.18,'sawtooth',.09);}
   }
   evolution(): void { const now = this.context?.currentTime ?? 0; if (now - this.lastEvolution < 0.1) return; this.lastEvolution = now; for (let i = 0; i < 4; i++) this.tone(330 * 2 ** (i / 3), 440 * 2 ** (i / 3), 0.22, 'triangle', 0.45, i * 0.07); }
   card(): void { const now = this.context?.currentTime ?? 0; if (now - this.lastCard < B.audio.sameSoundCooldown) return; this.lastCard = now; this.tone(660, 990, 0.12, 'sine', 0.5); this.tone(990, 1320, 0.18, 'triangle', 0.35, 0.08); }

@@ -3,9 +3,11 @@ import { Game, CENTER as C } from '../systems/game';
 import { forceDraft } from './balanceTools';
 import { CARDS } from '../config/cards';
 
-export type VisualScene = 'entry' | 'combat' | 'evolution' | 'cards' | 'micro' | 'edges' | 'warning' | 'drop' | 'landing';
+const STRATEGIC_SCENES = ['strategy','emp-start','emp-mid','emp-hit','split','push'] as const;
+export type VisualScene = typeof STRATEGIC_SCENES[number] | 'entry' | 'combat' | 'evolution' | 'cards' | 'micro' | 'edges' | 'warning' | 'drop' | 'landing';
 export function visualSceneName(search: string): VisualScene | null {
   const name = new URLSearchParams(search).get('qaScene');
+  if(STRATEGIC_SCENES.includes(name as typeof STRATEGIC_SCENES[number]))return name as VisualScene;
   return name === 'entry' || name === 'combat' || name === 'evolution' || name === 'cards' || name === 'micro' || name === 'edges' || name==='warning' || name==='drop' || name==='landing' ? name : null;
 }
 export function visualRandom(): () => number {
@@ -15,6 +17,7 @@ export function visualRandom(): () => number {
 
 /** Seeded simulation snapshot, frozen by main.ts; never changes ordinary runs. */
 export function prepareVisualScene(game: Game, scene: VisualScene): void {
+  if(STRATEGIC_SCENES.includes(scene as typeof STRATEGIC_SCENES[number])){prepareStrategicScene(game,scene);return;}
   if (scene === 'entry') {
     for (let i = 0; i < 3; i++) { game.spawn(); game.enemies.items[i].x = C - 160 + i * 160; game.enemies.items[i].y = C + 300; }
     game.wave.phase = 'combat'; game.wave.spawned = 3;
@@ -104,4 +107,37 @@ export function prepareVisualScene(game: Game, scene: VisualScene): void {
     game.draft.choices[1] = CARDS.findIndex(card => card.id === 'haste');
     game.draft.choices[2] = CARDS.findIndex(card => card.id === 'storm');
   }
+}
+
+/** Real update/death/purchase paths produce the strategic counters and transitions. */
+function prepareStrategicScene(game: Game, scene: VisualScene): void {
+  game.wave.number=10;game.wave.phase='combat';game.wave.spawned=game.wave.count;game.expansionStage=2;
+  game.player.x=C-25;game.player.y=C+210;game.player.cooldown=Infinity;game.elapsed=148;
+  for(const pad of game.pads)if(pad.isTurret&&pad.unlockStage===0){pad.level=3;pad.cooldown=Infinity;}
+  game.builtCount=5;game.wallet=146;
+  const kinds: EnemyKind[]=['shielded','disruptor','splitter','normal','runner','tank'];
+  const positions=[[-180,-40],[315,-190],[230,180],[-250,230],[90,-290],[-75,-300]];
+  for(let i=0;i<kinds.length;i++){
+    const [x,y]=positions[i];game.spawn(kinds[i],-1,C+x,C+y);
+    const e=game.enemies.items.find(e=>e.active&&e.kind===kinds[i])!;e.speed=0;e.hp=e.maxHp=1000;e.attack=Infinity;
+  }
+  const jammer=game.enemies.items.find(e=>e.kind==='disruptor'&&e.active)!;
+  const ticks=scene==='emp-start'?1:scene==='emp-mid'?31:scene==='emp-hit'||scene==='strategy'?62:31;
+  for(let i=0;i<ticks;i++)game.update(B.fixedDt,0,0);
+  if(scene==='strategy'){
+    game.enemies.items.find(e=>e.kind==='shielded'&&e.active)!.flash=.06;
+    game.drills[0].stored=B.expansion.drillCapacity;game.drills[1].stored=B.expansion.drillCapacity;
+    game.dropScrap(C-200,C+80,12);for(const s of game.scraps.items)if(s.active)s.age=13;
+  }
+  if(scene==='split'){
+    const splitter=game.enemies.items.find(e=>e.active&&e.kind==='splitter')!;
+    game.damageEnemy(splitter,2000);for(let i=0;i<7;i++)game.update(B.fixedDt,0,0);
+  }
+  if(scene==='push'){
+    jammer.active=false;
+    const pad=game.pads[0];pad.level=2;pad.paid=pad.cost-1;game.wallet=1;game.player.x=pad.x;game.player.y=pad.y;
+    let index=0;for(const e of game.enemies.items)if(e.active){const a=index++*Math.PI*.4;e.x=pad.x+Math.cos(a)*100;e.y=pad.y+Math.sin(a)*100;}
+    for(let i=0;i<4;i++)game.update(B.fixedDt,0,0);
+  }
+  game.wave.warnings.fill(.7);
 }

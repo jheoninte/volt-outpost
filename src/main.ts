@@ -264,7 +264,7 @@ function updateHud(): void {
   botsText.textContent = String(drones).padStart(2, '0');
   waveText.textContent = `WAVE ${String(game.wave.number).padStart(2, '0')}${game.wave.isBoss ? ' / BOSS' : ''}`;
   let alive = 0; for (const enemy of game.enemies.items) if (enemy.active) alive++;
-  waveDetail.textContent = game.draft.active ? 'SELECT AN UPGRADE' : game.wave.phase === 'countdown' ? `NEXT IN ${Math.ceil(game.wave.countdown)}s` : `HOSTILES ${alive + game.wave.count - game.wave.spawned}`;
+  waveDetail.textContent = game.draft.active ? 'SELECT AN UPGRADE' : game.wave.phase === 'loot' ? 'COLLECT SCRAP' : game.wave.phase === 'countdown' ? `NEXT IN ${Math.ceil(game.wave.countdown)}s` : `HOSTILES ${alive + game.wave.count - game.wave.spawned}`;
   if (stressMode) { waveText.textContent = 'DEV · JUICE STRESS'; waveDetail.textContent = '100 HOSTILES / 320+ SHOTS'; }
   for (let i = 0; i < CARDS.length; i++) {
     const count = game.draft.stacks[i], card = CARDS[i], badge = perkBadges[i];

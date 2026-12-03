@@ -2,6 +2,7 @@ import { BALANCE as B, type EnemyKind } from '../config/balance';
 import { Game, CENTER } from '../systems/game';
 
 /** Explicit ?qa=juice development scene; tree-shaken out of production builds. */
+const STRESS_KINDS: readonly EnemyKind[]=['normal','runner','tank','shielded','disruptor','splitter'];
 export class JuiceStress {
   private sequence = 0;
   constructor(private readonly game: Game) {
@@ -15,7 +16,7 @@ export class JuiceStress {
     let enemies = 0, bullets = 0;
     for (const enemy of this.game.enemies.items) if (enemy.active) enemies++;
     while (enemies < 100) {
-      const kind: EnemyKind = enemies % 11 === 0 ? 'tank' : enemies % 3 === 0 ? 'runner' : 'normal';
+      const kind = STRESS_KINDS[enemies % STRESS_KINDS.length];
       if (!this.game.spawn(kind)) break;
       // Preserve high target density; this is unrelated to production wave balance.
       for (const enemy of this.game.enemies.items) if (enemy.active && enemy.maxHp < 1000) enemy.hp = enemy.maxHp = 1000;

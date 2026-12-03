@@ -1,7 +1,7 @@
 import { ObjectPool } from '../core/pool';
 import { BALANCE as B } from '../config/balance';
 
-export type WeaponSound = 0 | 1 | 2 | 3 | 4 | 5; // Gatling, Tesla, cryo, shatter, charge, rail.
+export type WeaponSound = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7; // Gatling, Tesla, cryo, shatter, charge, rail.
 
 /** Cosmetic RNG and bounded craft state never consume the economy/combat random stream. */
 export class Craft {

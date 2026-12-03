@@ -10,6 +10,7 @@ export class Pad {
   readonly baseCost: number;
   readonly unlockStage: number;
   readonly upgradeBaseCost?: number;
+  disabled = 0;
   recoil = 0;
   shots = 0;
   level = 0;
@@ -55,7 +56,7 @@ export class Pad {
     return this.upgradeBaseCost && this.level > 0 ? padCost(this.upgradeBaseCost, this.level - 1) : padCost(this.baseCost, this.level);
   }
   reset(): void {
-    this.recoil = this.shots = this.level = this.paid = this.depositClock = this.cooldown = this.flash = this.upgradeFx = 0;
+    this.disabled = this.recoil = this.shots = this.level = this.paid = this.depositClock = this.cooldown = this.flash = this.upgradeFx = 0;
     this.lockedUntilExit = this.occupied = this.depositing = false; this.angle = -Math.PI / 2;
     this.popTime = this.charge = 0; this.charging = false;
     this.muzzleAngle = 0; this.muzzleSize = 1;

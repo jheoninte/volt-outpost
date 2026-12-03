@@ -35,7 +35,7 @@ function wear(c: Ink): void { box(c,-17,-13,7,1,'#e8dfbd');box(c,15,12,4,2,'#282
 
 /** Authored mechanical illustrations, rasterized once; no vector construction in combat loops. */
 export class WorkshopArt {
-  readonly image: Surface = surface(1024,768);
+  readonly image: Surface = surface(1024,896);
   private readonly cards = new Map<string,string>();
   constructor() {
     const c=this.image.getContext('2d') as Ink;
@@ -77,6 +77,14 @@ export class WorkshopArt {
         shape(c,'M0-11 L3-3 L9 0 L2 3 L-2 9 L-3 2 L-9-1 L-2-4Z','#fff2ca','#fff2ca',0);
       }
       c.restore();
+    }
+    // Dedicated heavy shield, antenna jammer and three-core splitter silhouettes.
+    for(let kind=0;kind<3;kind++) {
+      const index=47+kind,x=index%8*CELL,y=Math.floor(index/8)*CELL;
+      c.save();c.translate(x+64,y+68);this.strategicEnemy(c,kind);wear(c);c.restore();
+      const mask=50+kind,mx=mask%8*CELL,my=Math.floor(mask/8)*CELL;
+      c.drawImage(this.image,x,y,CELL,CELL,mx,my,CELL,CELL);
+      c.save();c.beginPath();c.rect(mx,my,CELL,CELL);c.clip();c.globalCompositeOperation='source-in';box(c,mx,my,CELL,CELL,'#ffffff');c.restore();
     }
     // Boss running gear stays planted; only the separate armored hull reacts to impact.
     const chassisX=4*CELL,chassisY=3*CELL,hullX=5*CELL,hullY=3*CELL;
@@ -197,6 +205,30 @@ export class WorkshopArt {
     }
     bolt(c,-15,17);bolt(c,15,17);wear(c);
     if(tier===2){box(c,-11,20,22,3,'#f1b352');box(c,-7,20,5,3,'#fff1b7');}
+  }
+  private strategicEnemy(c: Ink, kind: number): void {
+    if(kind===0) {
+      pipe(c,'M-19 7 L-33 24 L-36 16 M19 7 L33 24 L36 16','#586579',6);
+      shape(c,'M-30-17 L0-36 L30-17 V17 L0 34 L-30 17Z','#19232e');
+      shape(c,'M-24-14 L0-28 L24-14 V13 L0 26 L-24 13Z','#4b6b7b');
+      shape(c,'M-20-17 L0-29 L20-17 L12-7 H-12Z','#90c6dc');
+      box(c,-16,0,32,9,'#26353d');box(c,-9,2,18,3,'#d4eff3');
+      pipe(c,'M0 13 V23','#d4a36e',3);bolt(c,-18,14);bolt(c,18,14);
+    } else if(kind===1) {
+      pipe(c,'M-12 8 L-29 24 L-37 15 M12 8 L29 24 L37 15','#596274',5);
+      shape(c,'M0-29 L20-12 L16 21 L0 30 L-16 21 L-20-12Z','#695572');
+      pipe(c,'M-14-6 L-29-28 L-23-40 M14-6 L29-28 L23-40','#b49cc7',5);
+      disc(c,-23,-39,5,'#e1bafa');disc(c,23,-39,5,'#e1bafa');
+      shape(c,'M-9-14 H9 L13 1 L0 14 L-13 1Z','#272637');disc(c,0,-1,7,'#c691ee');
+      box(c,-5,17,10,4,'#e2be6a');bolt(c,-12,9);bolt(c,12,9);
+    } else {
+      for(let i=0;i<3;i++){
+        c.save();c.rotate(i*Math.PI*2/3);
+        pipe(c,'M0 0 L0-27 L9-35','#7c795c',5);
+        disc(c,0,-15,19,'#6a6652');disc(c,0,-17,12,'#d1a747');disc(c,-2,-20,5,'#fff0a1');c.restore();
+      }
+      disc(c,0,0,8,'#293239');bolt(c,0,0);
+    }
   }
   private enemy(c: Ink, kind: number): void {
     if(kind===1){

@@ -40,7 +40,7 @@ const heapAfter = process.memoryUsage().heapUsed;
 const sorted = samples.slice(0, steps).sort();
 const report = {
   kind: 'Node simulation only, excludes renderer, Web Audio and browser GC traces',
-  syntheticLoadout: 'All turrets Tier 3, 10 drones, full expansion, 100M core HP',
+  syntheticLoadout: `All turrets Tier 3, ${game.drones.items.length} drones, full expansion, 100M core HP`,
   clearedWaves: cleared, simulationSeconds: game.elapsed, steps, wallMilliseconds: elapsedWall,
   updateP95Milliseconds: sorted[Math.floor(steps * .95)], updateMaxMilliseconds: sorted[steps - 1],
   peakEnemies, peakBullets, heapBeforeBytes: heapBefore, heapAfterGcBytes: heapAfter,

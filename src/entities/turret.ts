@@ -35,7 +35,7 @@ export function drawTurret(ctx: CanvasRenderingContext2D, pad: Pad, time: number
       ctx.rotate(pad.muzzleAngle);ctx.scale(pad.muzzleSize,pad.muzzleSize);workshopArt().draw(ctx,37+(pad.shots+i)%3,0,0,34);ctx.restore();
     }
   }else workshopArt().draw(ctx,8+kind*3+tier,0,recoil,100+tier*4);
-  if(tier===2 && !reducedMotion) {
+  if(tier===2 && !reducedMotion && pad.disabled<=0) {
     ctx.globalAlpha=.6+Math.sin(time*5)*.25;ctx.fillStyle=pad.kind==='tesla'?'#a8e8f3':'#ffe4a3';ctx.fillRect(-3,15,6,3);ctx.globalAlpha=1;
   }
   ctx.restore();

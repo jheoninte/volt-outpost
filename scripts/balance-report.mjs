@@ -4,6 +4,7 @@ import { BALANCE as B, WAVE_PACING } from '../.qa/tests/src/config/balance.js';
 
 let seed = 22;
 const game = new Game(() => { seed = (Math.imul(seed, 1664525) + 1013904223) | 0; return (seed >>> 0) / 4294967296; });
+const requestedWaves = Number(process.argv.find(arg=>arg.startsWith('--waves='))?.split('=')[1] || 10);
 const noCards = process.argv.includes('--no-cards');
 // A repeatable free-card collector/builder strategy, not a model of human retention.
 const roadmap = [
@@ -18,9 +19,9 @@ const { CARDS } = await import('../.qa/tests/src/config/cards.js');
 const waves = [], purchases = [], milestones = {};
 const gradeCounts = [0, 0, 0], generations = new Uint32Array(game.scraps.items.length);
 let waveStart = 0, trackedWave = 0, lastPurchases = 0;
-for (let frame = 0; frame < 60 * 1200 && waves.length < 10 && !game.gameOver; frame++) {
+for (let frame = 0; frame < 60 * 1200 && waves.length < requestedWaves && !game.gameOver; frame++) {
   if (game.draft.active) {
-    waves.push({ earned: game.earned, scrapGain: game.modifiers.scrapGain, kills: game.kills, wave: game.wave.number, seconds: Number((game.elapsed - waveStart).toFixed(2)), target: WAVE_PACING[Math.min(9, game.wave.number - 1)].targetSeconds, coreHp: Number(game.coreHp.toFixed(1)), wallet: game.wallet });
+    waves.push({ earned: game.earned, scrapGain: game.modifiers.scrapGain, kills: game.kills, wave: game.wave.number, seconds: Number((game.elapsed - waveStart).toFixed(2)), target: WAVE_PACING[Math.min(WAVE_PACING.length-1, game.wave.number - 1)].targetSeconds, coreHp: Number(game.coreHp.toFixed(1)), wallet: game.wallet });
     let slot = 0, best = Infinity;
     for (let i = 0; i < 3; i++) { const rank = cardPreference.indexOf(CARDS[game.draft.choices[i]].id); if (rank < best) { best = rank; slot = i; } }
     if (noCards) { game.draft.active = false; game.wave.next(); } else game.chooseCard(slot);
@@ -62,6 +63,6 @@ for (let frame = 0; frame < 60 * 1200 && waves.length < 10 && !game.gameOver; fr
 }
 for (const key of Object.keys(milestones)) milestones[key] = Number(milestones[key].toFixed(2));
 let maxGap = 0; for (let i = 1; i < purchases.length; i++) maxGap = Math.max(maxGap, purchases[i] - purchases[i - 1]);
-const report = { kind: `Deterministic scripted build route, seed 22, ${noCards ? 'NO CARDS control' : 'free cards'}, no ads/cheats; not human playtest data`, gradeCounts, gameOver: game.gameOver, reachedWave: game.wave.number, elapsed: game.elapsed, waves, milestones, purchaseCount: game.purchases, maxPurchaseGapSeconds: Number(maxGap.toFixed(2)), purchaseTimes: purchases };
+const report = { expiredScrap: game.expiredScrap, kind: `Deterministic scripted build route, seed 22, ${noCards ? 'NO CARDS control' : 'free cards'}, no ads/cheats; not human playtest data`, gradeCounts, gameOver: game.gameOver, reachedWave: game.wave.number, elapsed: game.elapsed, waves, milestones, purchaseCount: game.purchases, maxPurchaseGapSeconds: Number(maxGap.toFixed(2)), purchaseTimes: purchases };
 await fs.mkdir('.qa', { recursive: true }); await fs.writeFile(noCards ? '.qa/balance-no-cards-report.json' : '.qa/balance-report.json', JSON.stringify(report, null, 2));
 console.log(JSON.stringify(report, null, 2));

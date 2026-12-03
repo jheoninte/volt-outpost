@@ -23,6 +23,7 @@ export class BalanceDebug {
     this.add(nav, '+100 Scrap', () => { game.wallet += 100; game.earned += 100; this.excludedIncome += 100; }, false);
     this.add(nav, 'Next Wave →', () => jumpWave(game, game.wave.number + 1), true);
     this.add(nav, 'Wave 5 Boss · T2×2', () => jumpWave(game, 5, true), true);
+    for(const wave of [1,3,10])this.add(nav, `Wave ${wave}`, () => jumpWave(game,wave),true);
     this.add(nav, 'Force Card Draft', () => forceDraft(game), false);
     const help = document.createElement('small'); help.textContent = '` / ~ 토글 · DPS는 단일 대상, 상시 명중·사거리 가정. 범위/관통/감속 시너지 제외. MPM은 최근 60초 게임 시간, 치트 자원 제외. W5 버튼은 카드 없는 T2 개틀링 2기로 초기화합니다.';
     this.panel.append(title, this.output, nav, help); document.querySelector('#app')!.append(this.panel);
@@ -60,7 +61,7 @@ export class BalanceDebug {
     for (let i = 0; i < 61; i++) if (this.seconds[i] >= game.elapsed - 60 && this.seconds[i] >= 0 && this.seconds[i] < oldest) { oldest = this.seconds[i]; baseline = this.income[i]; }
     const minutes = (game.elapsed - oldest) / 60;
     const mpm = minutes > 1 / 60 ? (game.earned - this.excludedIncome - baseline) / minutes : 0;
-    this.output.textContent = `WAVE ${game.wave.number} · ${game.wave.phase} · ${this.cheated ? 'CHEATED' : 'NATURAL'}\nDPS (single)   ${estimatedDps(game).toFixed(1)}\nSCRAP / MIN    ${Math.max(0, mpm).toFixed(1)}\nPOOLS E/B/S/P  ${enemies}/${bullets}/${scraps}/${particles}\nFPS            ${this.fps().toFixed(1)}\nTIER 1 / 2 / 3 ${tierSummary(game)}\nPURCHASES      ${game.purchases}\nSINCE UPGRADE  ${(game.elapsed - game.lastPurchaseAt).toFixed(1)}s\nTARGET WAVE    ${game.wave.targetSeconds}s`;
+    this.output.textContent = `WAVE ${game.wave.number} · ${game.wave.phase} / P${game.wave.pacingPhase} · ${this.cheated ? 'CHEATED' : 'NATURAL'}\nDPS (single)   ${estimatedDps(game).toFixed(1)}\nSCRAP / MIN    ${Math.max(0, mpm).toFixed(1)}\nPOOLS E/B/S/P  ${enemies}/${bullets}/${scraps}/${particles}\nFPS            ${this.fps().toFixed(1)}\nTIER 1 / 2 / 3 ${tierSummary(game)}\nPURCHASES      ${game.purchases}\nSINCE UPGRADE  ${(game.elapsed - game.lastPurchaseAt).toFixed(1)}s\nTARGET WAVE    ${game.wave.targetSeconds}s\nSCRAP EXPIRED  ${game.expiredScrap}\nEMP DISABLED   ${game.pads.reduce((n,p)=>n+Number(p.disabled>0),0)}`;
     for (const button of this.buttons) button.disabled = !this.canAct();
   }
 }

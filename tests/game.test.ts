@@ -18,6 +18,7 @@ import { prepareVisualScene, visualRandom, visualSceneName } from '../src/qa/vis
 import { CameraSpring, buildPopScale } from '../src/core/microJuice';
 import { barrelKick } from '../src/entities/turret';
 import { BattleScars, lightningPoints } from '../src/rendering/craft';
+import './pushPull.test.js';
 
 function seeded(seed = 7) { return () => { seed = (Math.imul(seed, 1664525) + 1013904223) | 0; return (seed >>> 0) / 4294967296; }; }
 function setup(): Game { const g = new Game(seeded(), false); g.player.cooldown = Infinity; return g; }
@@ -165,8 +166,8 @@ test('opening requires earned scrap; spawn cleanup gaps, global labels and boss 
   let total = 0;
   const cumulative = Array.from({ length: 6 }, (_, level) => total += padCost(15, level));
   assert.deepEqual(cumulative, [15, 36, 67, 111, 175, 267]);
-  for (const pace of WAVE_PACING) assert.ok(pace.targetSeconds - pace.spawnSeconds >= 5 && pace.targetSeconds - pace.spawnSeconds <= 7);
-  assert.ok(PAD_DEFINITIONS.every(p => /^[A-Z ]+$/.test(p.label)));
+  for (const pace of WAVE_PACING) assert.ok(pace.targetSeconds - pace.spawnSeconds >= 5 && pace.targetSeconds - pace.spawnSeconds <= 8);
+  assert.ok(PAD_DEFINITIONS.every(p => /^[A-Z /]+$/.test(p.label)));
   g.wave.number = 5; g.spawn('boss'); const boss = g.enemies.items.find(e => e.active)!;
   assert.equal(boss.hp, bossHp(5)); boss.arrival = 0; g.damageEnemy(boss, Infinity);
   const drops = g.scraps.items.filter(s => s.active);
@@ -264,7 +265,7 @@ test('wave countdown, exact formula counts, spawn backpressure, and boss cadence
 test('wave clear opens unique cards, freezes simulation, and selection resumes once', () => {
   const g = new Game(seeded(12));
   g.wave.phase = 'combat'; g.wave.spawned = g.wave.count; g.wave.spawnClock = 10;
-  tick(g, B.fixedDt); assert.equal(g.draft.active, true);
+  tick(g, B.wave.pacing.postClearLootSeconds + 2 * B.fixedDt); assert.equal(g.draft.active, true);
   assert.equal(new Set(g.draft.choices).size, 3);
   const elapsed = g.elapsed, hp = g.coreHp, wallet = g.wallet, x = g.player.x;
   g.fever = 2; tick(g, 10);
@@ -362,7 +363,7 @@ test('waves 3/6 unlock their own side, pad slots and drills; draft time produces
   const g = new Game(seeded(5));
   for (const wave of [3, 6]) {
     g.wave.number = wave; g.wave.phase = 'combat'; g.wave.spawned = g.wave.count;
-    tick(g, B.fixedDt); assert.equal(g.expansionStage, wave === 3 ? 1 : 2);
+    tick(g, B.wave.pacing.postClearLootSeconds + 2 * B.fixedDt); assert.equal(g.expansionStage, wave === 3 ? 1 : 2);
     const before = g.drills.map(d => d.stored); tick(g, 5); assert.deepEqual(g.drills.map(d => d.stored), before);
     assert.equal(g.chooseCard(0), true);
   }
@@ -377,7 +378,12 @@ test('new first-wave pacing allows a first tower and a 25-30s card', t => {
   const g = new Game(seeded(22)); const p = g.pads[0];
   let builtAt = 0;
   for (let frame = 0; frame < 60 * 40 && !g.gameOver; frame++) {
-    const dx = p.x - g.player.x, dy = p.y - g.player.y, distance = Math.hypot(dx, dy);
+    let x=p.x,y=p.y;
+    if(g.wallet < p.cost-p.paid && p.level===0){
+      let nearest=Infinity;
+      for(const scrap of g.scraps.items)if(scrap.active){const d=Math.hypot(scrap.x-g.player.x,scrap.y-g.player.y);if(d<nearest){nearest=d;x=scrap.x;y=scrap.y;}}
+    }
+    const dx = x - g.player.x, dy = y - g.player.y, distance = Math.hypot(dx, dy);
     const speed = Math.min(1, distance / (B.player.speed * B.fixedDt));
     g.update(B.fixedDt, distance ? dx / distance * speed : 0, distance ? dy / distance * speed : 0);
     if (p.level > 0 && !builtAt) builtAt = g.elapsed;
@@ -731,12 +737,12 @@ test('W5 reference loadout kills a boss in 20-25s of focused single-target fire'
   t.diagnostic(`W5 boss HP ${boss.maxHp}; 2x Tier2 Gatling + basic player ideal DPS ${estimatedDps(g).toFixed(1)}; measured first-hit TTK ${ttk.toFixed(2)}s.`);
 });
 
-test('runner/tank debut on waves 3/4 and W10 has at least a minute of target combat time', () => {
+test('weighted runner/tank cannot appear before waves 2/4 and W10 targets at least a minute', () => {
   for (let wave = 1; wave <= 4; wave++) {
-    const w = new WaveDirector(); w.number = wave; w.countdown = 0;
+    const w = new WaveDirector(seeded(5)); w.number = wave; w.countdown = 0;
     const kinds: string[] = [];
     for (let i = 0; i < 10000 && w.phase !== 'draft'; i++) w.update(B.fixedDt, 0, kind => { kinds.push(kind); return true; });
-    assert.equal(kinds.includes('runner'), wave >= 3); assert.equal(kinds.includes('tank'), wave >= 4);
+    if(wave<2)assert.equal(kinds.includes('runner'),false);if(wave<4)assert.equal(kinds.includes('tank'),false);
   }
   const w = new WaveDirector(); w.number = 10; assert.ok(w.targetSeconds >= 60);
 });

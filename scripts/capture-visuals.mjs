@@ -38,12 +38,16 @@ const shots = [
   ['19-boss-landing-mobile', 'landing', 390, 844],
   ['20-evolution-mobile', 'evolution', 390, 844],
 ];
+for (const scene of ['strategy','emp-start','emp-mid','emp-hit','split','push']) {
+  shots.push([`${scene}-desktop`,scene,1280,720],[`${scene}-mobile`,scene,390,844]);
+}
+shots.push(['strategy-landscape','strategy',844,390]);
 const requestedScene=process.argv.find(arg=>arg.startsWith('--scene='))?.slice(8);
 const browser = await chromium.launch({ headless: true });
 const errors = [], reports = [];
 let stressSample;
 try {
-  for (const [name, scene, width, height] of process.argv.includes('--stress-only') ? [] : requestedScene?shots.filter(shot=>shot[1]===requestedScene):shots) {
+  for (const [name, scene, width, height] of process.argv.includes('--stress-only') ? [] : requestedScene?shots.filter(shot=>shot[1]===requestedScene):process.argv.includes('--smoke')?shots.slice(0,9):process.argv.includes('--strategy-only')?shots.filter(shot=>['strategy','emp-start','emp-mid','emp-hit','split','push'].includes(shot[1])):shots) {
     const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, isMobile: width < 900, hasTouch: width < 900, reducedMotion: scene==='drop'?'no-preference':'reduce' });
     try {
       const page = await context.newPage();

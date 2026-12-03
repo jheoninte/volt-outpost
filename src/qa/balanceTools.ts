@@ -6,7 +6,7 @@ export function estimatedDps(game: Game): number {
   const mods = game.modifiers;
   let total = B.player.damage * (1 + game.weaponLevel * B.combat.weaponDamagePerLevel) * (1 + mods.multishot) / B.player.cooldown;
   for (const pad of game.pads) {
-    if (!pad.isTurret || pad.level === 0 || pad.unlockStage > game.expansionStage) continue;
+    if (!pad.isTurret || pad.level === 0 || pad.disabled > 0 || pad.unlockStage > game.expansionStage) continue;
     const stats = B.turret[pad.turretKind];
     total += stats.damage * turretPower(pad.level) * mods.turretRate / stats.cooldown * (1 + mods.turretCrit * (B.combat.criticalMultiplier - 1));
   }
@@ -15,9 +15,10 @@ export function estimatedDps(game: Game): number {
 
 export function jumpWave(game: Game, wave: number, referenceLoadout = false): void {
   game.craft.reset();
-  for(const pad of game.pads){pad.volleyRemaining=0;pad.charging=false;pad.charge=0;pad.barrelRecoil.fill(0);pad.barrelFlash.fill(0);}
+  for(const pad of game.pads){pad.disabled=0;pad.volleyRemaining=0;pad.charging=false;pad.charge=0;pad.barrelRecoil.fill(0);pad.barrelFlash.fill(0);}
   for (const pool of [game.enemies, game.bullets, game.trails, game.beams, game.fields, game.particles, game.numbers, game.microFx]) pool.clear();
   game.draft.active = false; game.draft.choices.fill(-1); game.draft.revision++; game.draft.rerolls = 0;
+  game.wave.reset();
   game.wave.number = Math.max(1, Math.min(B.wave.maxScaleWave, Math.floor(wave)));
   game.wave.phase = 'countdown'; game.wave.countdown = referenceLoadout ? 0 : B.wave.countdown;
   game.wave.spawned = game.wave.spawnClock = 0; game.gameOver = false;
@@ -39,7 +40,7 @@ export function forceDraft(game: Game): void {
   if (game.gameOver) return;
   game.enemies.clear(); game.microFx.clear(); game.bullets.clear(); game.fields.clear(); game.trails.clear(); game.beams.clear();
   game.craft.bits.clear();game.craft.heat.clear();game.craft.stamps.clear();
-  for(const pad of game.pads){pad.volleyRemaining=0;pad.charging=false;pad.charge=0;}
+  for(const pad of game.pads){pad.disabled=0;pad.volleyRemaining=0;pad.charging=false;pad.charge=0;}
   game.wave.phase = 'draft'; game.draft.rerolls = 0;
   game.draft.open(condition => {
     if (condition === 'any') return true;

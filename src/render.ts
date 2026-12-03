@@ -1,3 +1,4 @@
+import { drawStrategicHull, drawEmpTelegraphs, drawDisabledTurret, drawRushWarnings } from './rendering/strategy';
 import { BALANCE as B, evolutionTier, SCRAP_GRADES } from './config/balance';
 import type { Input } from './core/input';
 import { Game, CENTER as half } from './systems/game';
@@ -79,10 +80,14 @@ function floor(): void {
     if (drill.stage > game.expansionStage) continue;
     rect(drill.x - 25, drill.y - 21, 50, 43, '#41594b');
     rect(drill.x - 18, drill.y - 16, 36, 32, '#172d26');
-    ctx.save(); ctx.translate(drill.x, drill.y); ctx.rotate(reducedMotion ? 0 : elapsed * 2);
+    ctx.save(); ctx.translate(drill.x, drill.y); ctx.rotate(reducedMotion || drill.stored >= B.expansion.drillCapacity ? 0 : elapsed * 2);
     rect(-16, -3, 32, 6, '#94d9b8'); rect(-3, -16, 6, 32, '#94d9b8'); ctx.restore();
     ctx.font = `${Math.max(10, 9 / scale)}px Consolas, monospace`; ctx.fillStyle = '#b6eecb'; ctx.textAlign = 'center';
-    ctx.fillText(`DRILL ◇ ${Math.floor(drill.stored)}/${B.expansion.drillCapacity}`, drill.x, drill.y + 27 + 12 / scale);
+    if(drill.stored>=B.expansion.drillCapacity){
+      ctx.save();ctx.globalAlpha=reducedMotion?1:.65+Math.sin(elapsed*8)*.35;ctx.fillStyle='#ffe297';
+      ctx.beginPath();ctx.moveTo(drill.x,drill.y-40);ctx.lineTo(drill.x+8,drill.y-32);ctx.lineTo(drill.x,drill.y-24);ctx.lineTo(drill.x-8,drill.y-32);ctx.closePath();ctx.fill();ctx.restore();
+    }
+    ctx.fillText(`DRILL ◇ ${Math.floor(drill.stored)}/${B.expansion.drillCapacity}`, drill.x, drill.y - 48 - 20 / scale);
   }
 }
 function contactShadow(x: number, y: number, rx: number, ry: number): void {
@@ -110,7 +115,7 @@ function telegraphs(): void {
     ctx.setLineDash(RAIL_DASH);ctx.strokeStyle='#f87171';ctx.beginPath();ctx.moveTo(pad.x,pad.y);ctx.lineTo(pad.x+Math.cos(pad.angle)*range,pad.y+Math.sin(pad.angle)*range);ctx.stroke();ctx.setLineDash(NO_DASH);
     ring(pad.x+Math.cos(pad.angle)*36,pad.y+Math.sin(pad.angle)*36,3+pad.charge/B.micro.chargeSeconds*17,'#7dd3fc',1.5);
   }
-  for(const e of enemies.items)if(e.active&&e.charging){
+  for(const e of enemies.items)if(e.active&&e.kind==='boss'&&e.charging){
     ctx.globalAlpha=1;ctx.fillStyle='#ff6d4720';ctx.beginPath();ctx.arc(e.aimX,e.aimY,B.micro.bossSlamRadius,0,Math.PI*2);ctx.fill();
     ring(e.aimX,e.aimY,B.micro.bossSlamRadius,'#ff986c',1.5/scale);
     ctx.strokeStyle='#ffe1a1';ctx.lineWidth=3;ctx.beginPath();ctx.arc(e.x,e.y,e.radius+8,-Math.PI/2,-Math.PI/2+Math.PI*2*(1-e.charge/B.micro.chargeSeconds));ctx.stroke();
@@ -180,7 +185,7 @@ function drawPads(): void {
     ctx.save();ctx.translate(pad.x,pad.y);
     art.draw(ctx,6,0,2,103);
     if(first||pad.occupied){ctx.strokeStyle=first?'#f4c172':'#8bdacb';ctx.lineWidth=2;ctx.setLineDash(PAD_DASH);ctx.lineDashOffset=reducedMotion?0:-elapsed*14;ctx.beginPath();ctx.arc(0,0,42,0,Math.PI*2);ctx.stroke();ctx.setLineDash(NO_DASH);}
-    if(pad.level>0&&pad.isTurret)drawTurret(ctx,pad,elapsed,reducedMotion);
+    if(pad.level>0&&pad.isTurret){if(pad.disabled>0)ctx.globalAlpha=.48;drawTurret(ctx,pad,elapsed,reducedMotion);ctx.globalAlpha=1;}
     else if(pad.kind==='collector'||pad.kind==='repair')art.draw(ctx,pad.kind==='repair'?21:20,0,0,pad.level>0?68:48);
     else if(pad.level===0&&pad.isTurret){ctx.globalAlpha=.28;art.draw(ctx,8+(pad.kind==='gatling'?0:pad.kind==='tesla'?1:pad.kind==='cryo'?2:3)*3,0,0,63);ctx.globalAlpha=1;}
     else{ctx.fillStyle='#b4c8bb';ctx.font='bold 24px Segoe UI,sans-serif';ctx.textAlign='center';ctx.fillText(pad.kind==='weapon'?'↑':'+',0,7);}
@@ -197,11 +202,14 @@ function drawPads(): void {
     ctx.restore();
   }
 }
+function scrapVisible(s: Game['scraps']['items'][number]): boolean {
+  return reducedMotion || s.magnetAge>0 || s.age<B.scrap.lifespanSeconds-B.scrap.blinkLastSeconds || Math.floor(s.age*8)%2===0;
+}
 function drawScrap(): void {
-  for (const s of game.scraps.items) if (s.active) contactShadow(s.x,s.y,5*SCRAP_GRADES[s.grade].size,2.5);
+  for (const s of game.scraps.items) if (s.active && scrapVisible(s)) contactShadow(s.x,s.y,5*SCRAP_GRADES[s.grade].size,2.5);
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   for (const s of game.scraps.items) {
-    if (!s.active) continue;
+    if (!s.active || !scrapVisible(s)) continue;
     const bounce = s.age < B.scrap.settleTime ? Math.sin(s.age / B.scrap.settleTime * Math.PI) * 14 : Math.sin(elapsed * 3 + s.x) * 1.5;
     const shimmer = reducedMotion ? 1 : .9 + Math.sin(elapsed * 5 + s.x * .07 + s.y * .11) * .1;
     const grade = SCRAP_GRADES[s.grade], palette = grade.palette, size = grade.size;
@@ -353,7 +361,7 @@ function render(paused: boolean, presentationDt = 0): void {
     ctx.beginPath(); ctx.ellipse(0, 0, decal.radius, decal.radius * 0.52, 0, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#7198bb33'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-decal.radius, -3); ctx.lineTo(0, 6); ctx.lineTo(decal.radius, -7); ctx.stroke(); ctx.restore();
   }
-  groundMicro(); drawFields(); telegraphs();
+  groundMicro(); drawFields(); telegraphs(); drawEmpTelegraphs(ctx,game,scale);
   ring(player.x, player.y, B.player.range, '#b8d56b09');
   drawPads();
   drawScrap();
@@ -371,7 +379,9 @@ function render(paused: boolean, presentationDt = 0): void {
     ctx.save();ctx.translate(Math.round(e.x),Math.round(e.y));ctx.scale(units,units);
     if(e.arrival>0&&!reducedMotion)ctx.translate(0,-180*(e.arrival/B.boss.dropSeconds)**2/units);
     const kind=e.kind==='normal'?0:e.kind==='runner'?1:e.kind==='tank'?2:3;
-    if(kind===3){
+    if(e.kind==='shielded'||e.kind==='disruptor'||e.kind==='splitter'){
+      drawStrategicHull(ctx,e,art,elapsed,reducedMotion);
+    } else if(kind===3){
       if(!reducedMotion)ctx.rotate(Math.sin(e.gait)*.003);
       art.draw(ctx,28,0,0,78);
       ctx.save();ctx.translate(reducedMotion?0:e.joltX/units,reducedMotion?0:e.joltY/units);
@@ -388,6 +398,7 @@ function render(paused: boolean, presentationDt = 0): void {
       if(e.flash>0){ctx.globalAlpha=.76;art.draw(ctx,24+kind,0,0,76);ctx.globalAlpha=1;}
       ctx.restore();
     }
+    if(e.stun>0){ctx.fillStyle='#ffe097';for(let i=0;i<3;i++){const a=elapsed*4+i*Math.PI*2/3;ctx.fillRect(Math.cos(a)*15,-32+Math.sin(a)*4,3,3);}}
     if(e.hp<e.maxHp){rect(-15,-29,30,3,'#1c2229');rect(-15,-29,30*e.hp/e.maxHp,3,'#e69c63');}
     if(e.slow>0||e.freeze>0)art.draw(ctx,35,0,0,76);
     if(e.shock>0){ctx.globalAlpha=e.shock/B.caliber.teslaSparkSeconds;art.draw(ctx,e.shockGold?46:36,0,0,76);ctx.globalAlpha=1;}
@@ -406,11 +417,12 @@ function render(paused: boolean, presentationDt = 0): void {
   }
   ctx.restore();
   drawBeams();
+  for(const pad of game.pads)if(pad.isTurret&&pad.disabled>0){ctx.save();ctx.translate(pad.x,pad.y);drawDisabledTurret(ctx,elapsed,pad.disabled,reducedMotion);ctx.restore();}
   drawDrones();
   drawGuide();
   mech(); foregroundMicro();
   chargeArc(ctx,player.x,player.y,1-Math.max(0,player.cooldown)/B.player.cooldown,23,'#EAB308');
-  for(const pad of game.pads)if(pad.isTurret&&pad.level>0&&pad.unlockStage<=game.expansionStage)
+  for(const pad of game.pads)if(pad.isTurret&&pad.level>0&&pad.disabled<=0&&pad.unlockStage<=game.expansionStage)
     chargeArc(ctx,pad.x,pad.y,pad.charging?1-pad.charge/B.micro.chargeSeconds:1-Math.max(0,pad.cooldown)/(B.turret[pad.turretKind].cooldown/game.modifiers.turretRate),35,pad.charging?'#FB923C':'#c7ad73');
   for (const c of game.casings.items) {
     if (!c.active) continue;
@@ -422,7 +434,7 @@ function render(paused: boolean, presentationDt = 0): void {
   for (const p of particles.items) {
     if (!p.active) continue;
     ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
-    if (p.size > 3) glows.draw(ctx, p.x, p.y, p.size * 4, 3);
+    if (p.size > 3 && p.color !== '#c084fc') glows.draw(ctx, p.x, p.y, p.size * 4, 3);
     rect(p.x, p.y, p.size, p.size, p.color);
   }
   ctx.restore();
@@ -455,6 +467,7 @@ function render(paused: boolean, presentationDt = 0): void {
     ctx.fillStyle = '#d5fc73'; ctx.textAlign = 'center'; ctx.font = '10px Consolas, monospace'; ctx.fillText('◆ CORE', x, y);
   }
   edges.draw(game,ctx,camera.x,camera.y,scale,width,height);
+  drawRushWarnings(ctx,game,width,height);
   if(!paused)drawCraftBanner(ctx,game,width,height,reducedMotion);
   if (input.pointerId !== null && !paused) {
     ring(input.originX, input.originY, input.radius, '#e6f5c833', 2);

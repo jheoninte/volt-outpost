@@ -1,7 +1,7 @@
 // Run npm test first to compile the same configuration used by the game.
 import { BALANCE as B, PAD_DEFINITIONS, WAVE_PACING, enemyHp, bossHp, padCost } from '../.qa/tests/src/config/balance.js';
 
-console.table(Array.from({ length: 10 }, (_, index) => {
+console.table(Array.from({ length: WAVE_PACING.length }, (_, index) => {
   const wave = index + 1, hp = enemyHp(wave);
   return { wave, normalHP: hp,
     runnerHP: wave >= B.wave.runnerStarts ? Number((hp * B.enemyTypes.runner.hp).toFixed(2)) : '-',
