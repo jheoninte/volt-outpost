@@ -4,6 +4,8 @@ Poki를 목표로 개발하는 Vite + TypeScript + Canvas 기지 방어 타이�
 
 **공개 플레이:** [jheoninte.github.io/volt-outpost](https://jheoninte.github.io/volt-outpost/)
 
+**iOS 앱 준비:** `codex/ios-app` 브랜치에 Xcode 프로젝트·앱 아이콘·음악과 네이티브 진동을 포함했습니다. Mac에서 `npm ci` → `npm run ios:sync` → `npm run ios:open`으로 이어집니다. [iOS 실행 및 TestFlight/App Store 제출 안내](docs/ios-release.md)를 참고하세요. Apple 서명·실기기 검증·스토어 제출은 별도 단계입니다.
+
 휴대폰에서는 화면을 드래그해 이동합니다. 음악은 첫 터치 후 재생됩니다. 공개 플레이용 빌드는 개발 치트·모의 광고를 포함하지 않으며 실제 광고는 비활성화되어 있습니다.
 
 진동 지원 터치 브라우저에서는 건설 완료·카드 선택·진화·보스 처치·코어 피격에 짧은 진동을 사용합니다. 연속 진동을 제한하고 일시정지·백그라운드·광고에서는 중지합니다. 일시정지 화면에서 켜고 끌 수 있으며 설정을 저장합니다. 동작 줄이기 사용자는 기본 꺼짐입니다. iPhone Safari처럼 Web Vibration API를 지원하지 않는 브라우저에서는 진동 없이 플레이됩니다.

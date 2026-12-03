@@ -2,12 +2,20 @@
   "name": "volt-outpost",
   "version": "0.1.0",
   "private": true,
+  "engines": { "node": ">=22" },
+  "overrides": {
+    "@capacitor/cli": { "tar": "^8.1.0" }
+  },
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
     "build:poki": "tsc --noEmit && vite build --mode poki --outDir dist-poki",
     "build:pages": "tsc --noEmit && vite build --base=/volt-outpost/ --outDir dist-pages",
+    "build:ios": "tsc --noEmit && vite build --base=./ --outDir dist-ios",
+    "ios:sync": "npm run build:ios && cap sync ios",
+    "ios:open": "cap open ios",
+    "ios:art": "node scripts/generate-ios-art.mjs",
     "test": "node scripts/test.mjs",
     "qa:soak": "npm test && node --expose-gc scripts/soak.mjs",
     "qa:balance": "npm test && node scripts/balance-values.mjs && node scripts/balance-report.mjs",
@@ -19,8 +27,16 @@
     "preview": "vite preview --host 127.0.0.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.6.3",
     "playwright": "^1.65.2",
     "typescript": "~5.8.3",
     "vite": "^6.1.0"
+  },
+  "dependencies": {
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/haptics": "^8.0.2",
+    "@capacitor/ios": "^8.6.3",
+    "@capacitor/status-bar": "^8.0.4"
   }
 }

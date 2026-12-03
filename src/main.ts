@@ -3,6 +3,7 @@ import './style.css';
 import { BALANCE as B } from './config/balance';
 import { Input } from './core/input';
 import { Haptics } from './core/haptics';
+import { initializeNativeShell, isNativeApp } from './core/nativeShell';
 import { Game } from './systems/game';
 import { createRenderer } from './render';
 import { CARDS, RARITIES } from './config/cards';
@@ -82,7 +83,7 @@ const buildName = document.querySelector<HTMLElement>('#build-name')!;
 const buildCost = document.querySelector<HTMLElement>('#build-cost')!;
 const buildAction = document.querySelector<HTMLElement>('#build-action')!;
 const buildFill = document.querySelector<HTMLElement>('#build-fill')!;
-let muted = sfx.userMuted, focusLost = false, draftRevision = -1, draftWasOpen = false;
+let muted = sfx.userMuted, focusLost = false, nativeSuspended = false, draftRevision = -1, draftWasOpen = false;
 let shots = 0, pickups = 0, evolutions = 0, waves = 0;
 let weaponSoundCursor=0,soundRevision=game.craft.revision;
 let deposits = 0, purchases = 0, earnedAtHud = 0, walletPulseParity = false;
@@ -272,9 +273,9 @@ function beginDefeat(): void {
   pauseButton.disabled = true;
 }
 window.addEventListener('blur', () => { focusLost = true; if (!game.gameOver) setPaused(true); syncActivity(); });
-window.addEventListener('focus', () => { focusLost = document.hidden; syncActivity(); });
+window.addEventListener('focus', () => { focusLost = nativeSuspended || document.hidden; syncActivity(); });
 document.addEventListener('visibilitychange', () => {
-  focusLost = document.hidden || !document.hasFocus();
+  focusLost = nativeSuspended || document.hidden || !document.hasFocus();
   if (document.hidden && !game.gameOver) setPaused(true);
   syncActivity();
 });
@@ -401,9 +402,16 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
 }
 async function boot(): Promise<void> {
-  const pokiBuild = import.meta.env.VITE_POKI_ENABLED === 'true';
+  await initializeNativeShell(active => {
+    nativeSuspended = !active;
+    focusLost = !active || document.hidden;
+    input.clear(); accumulator = 0; previousTime = performance.now();
+    if (!active && !game.gameOver) setPaused(true);
+    syncActivity();
+  });
+  const pokiBuild = !isNativeApp && import.meta.env.VITE_POKI_ENABLED === 'true';
   const api = pokiBuild ? await loadPokiSDK() : undefined;
-  sdk = new PokiClient(pokiBuild ? 'poki' : import.meta.env.DEV ? 'mock' : 'offline', api, busy => {
+  sdk = new PokiClient(isNativeApp ? 'offline' : pokiBuild ? 'poki' : import.meta.env.DEV ? 'mock' : 'offline', api, busy => {
     adBlocked = busy; input.clear(); accumulator = 0; previousTime = performance.now();
     adStatus.hidden = !busy;
     adStatus.textContent = sdk.mode === 'mock' ? 'DEV MOCK · AD FLOW · 1s' : 'AD BREAK';

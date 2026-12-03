@@ -1,3 +1,6 @@
+import { Capacitor } from '@capacitor/core';
+import { Haptics as NativeHaptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
+
 type HapticCue = 'card' | 'build' | 'damage' | 'boss' | 'evolution';
 const CUES = {
   card: { pattern: 12, priority: 1 },
@@ -9,7 +12,8 @@ const CUES = {
 
 /** Short, event-driven touch feedback. Unsupported browsers simply skip it. */
 export class Haptics {
-  readonly supported = typeof navigator.vibrate === 'function' && matchMedia('(any-pointer: coarse)').matches;
+  private readonly native = Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('Haptics');
+  readonly supported = this.native || (typeof navigator.vibrate === 'function' && matchMedia('(any-pointer: coarse)').matches);
   enabled = !matchMedia('(prefers-reduced-motion: reduce)').matches;
   private unlocked = false;
   private blocked = true;
@@ -33,7 +37,7 @@ export class Haptics {
     this.blocked = value;
   }
   private stop(): void {
-    if (!this.supported) return;
+    if (!this.supported || this.native) return;
     try { navigator.vibrate(0); } catch { /* The host may deny vibration. */ }
   }
   pulse(kind: HapticCue): void {
@@ -42,6 +46,14 @@ export class Haptics {
     if (now < this.readyAt && cue.priority <= this.priority) return;
     this.readyAt = now + (kind === 'damage' ? 500 : 180);
     this.priority = cue.priority;
+    if (this.native) {
+      const request = kind === 'evolution'
+        ? NativeHaptics.notification({ type: NotificationType.Success })
+        : NativeHaptics.impact({ style: kind === 'boss' ? ImpactStyle.Heavy : kind === 'damage' ? ImpactStyle.Medium : ImpactStyle.Light });
+      void request.catch(() => { /* Devices without a haptic motor can skip feedback. */ });
+      return;
+    }
     try { navigator.vibrate(cue.pattern as number | number[]); } catch { /* Gameplay never depends on haptics. */ }
   }
 }
+
