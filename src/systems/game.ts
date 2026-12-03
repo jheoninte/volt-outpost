@@ -6,7 +6,7 @@ import { CARDS, type CardCondition } from '../config/cards';
 import { CardDraft } from './cardDraft';
 import { WaveDirector } from './waveDirector';
 import { shortestAngle } from '../core/microJuice';
-import { Craft } from './craft';
+import { Craft, CombatSound } from './craft';
 
 export const CENTER = B.worldSize / 2;
 export class Game {
@@ -232,6 +232,9 @@ export class Game {
         this.craft.sound(6);
       }
     }
+    if(damage>0)this.craft.impact(e.kind==='boss'
+      ?ballistic?CombatSound.bossBulletHit:CombatSound.bossEnergyHit
+      :ballistic?CombatSound.bulletHit:CombatSound.energyHit);
     e.hp -= damage; e.flash = B.polish.hitFlashSeconds; e.squash = 0;
     if (sourceX !== e.x || sourceY !== e.y) e.hitAngle = Math.atan2(e.y - sourceY, e.x - sourceX);
     const impulse = e.kind === 'boss' ? 55 : e.kind === 'tank' ? 70 : 90;
@@ -249,6 +252,7 @@ export class Game {
       e.damageTextClock = B.polish.damageTextCooldown;
     }
     if (e.hp <= 0) {
+      this.craft.impact(e.kind==='boss'?CombatSound.bossExplosion:CombatSound.explosion);
       e.active = false; this.kills++; this.dropScrap(e.x, e.y, e.kind === 'boss' ? SCRAP_DROPS.bossPieces : B.enemyTypes[e.kind].scrap, e.kind === 'boss');
       this.scorch(e.x, e.y, e.radius + 6);
       if (e.kind === 'boss') {

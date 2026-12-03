@@ -17,6 +17,7 @@ import { jumpWave, forceDraft, estimatedDps } from '../src/qa/balanceTools';
 import { prepareVisualScene, visualRandom, visualSceneName } from '../src/qa/visualScene';
 import { CameraSpring, buildPopScale } from '../src/core/microJuice';
 import { barrelKick } from '../src/entities/turret';
+import { CombatSound } from '../src/systems/craft';
 import { BattleScars, lightningPoints } from '../src/rendering/craft';
 import './pushPull.test.js';
 
@@ -520,7 +521,9 @@ test('audio uses a compressor, per-sound cooldown and bounded polyphony; mute is
     const sfx = new Sfx(undefined, async () => ({ duration: 200 }) as AudioBuffer); await sfx.unlock(); assert.equal(compressors, 1);
     for (let i = 0; i < 100; i++) sfx.shot(); assert.equal(oscillators, 1);
     for (let i = 0; i < 100; i++) { now += .1; sfx.shot(); }
-    assert.equal(oscillators+noises, B.audio.voiceLimit);
+    assert.equal(oscillators+noises, B.audio.voiceLimit-B.audio.bossVoiceReserve);
+    sfx.impact(CombatSound.bossExplosion);assert.equal(oscillators+noises,B.audio.voiceLimit);
+    now+=1;sfx.impact(CombatSound.bossExplosion);assert.equal(oscillators+noises,B.audio.voiceLimit);
     sfx.setBlocked(true); assert.equal(gains[0].value, 0);
     sfx.setBlocked(false); sfx.setMuted(true); assert.equal(gains[0].value, 0);
     const build = new Sfx(undefined, async () => ({ duration: 200 }) as AudioBuffer); await build.unlock();
@@ -1040,6 +1043,53 @@ test('weapon synthesis differentiates noise, chain pitch, glass triplet and char
     sfx.setCombatPaused(true);assert.equal(charge.stops,2);finish();
     now+=.2;sfx.setCombatPaused(false,.125);assert.equal(oscillators.at(-1).frequency.start,440);
     now+=.2;sfx.railFire();const bass=oscillators.at(-3);assert.equal(bass.frequency.start,95);assert.equal(bass.frequency.end,32);assert.equal(bass.type,'sine');
-    finish();sfx.setMuted(true);const mutedCount=oscillators.length;now+=1;sfx.railFire();assert.equal(oscillators.length,mutedCount);
+    finish();
+    for(const kind of Object.values(CombatSound)){
+      now+=1;const beforeTones=oscillators.length,beforeNoise=noises.length;
+      sfx.impact(kind);const tones=oscillators.length-beforeTones,noise=noises.length-beforeNoise;
+      assert.equal(tones,kind===CombatSound.bossExplosion?2:1);assert.equal(noise,kind===CombatSound.bossExplosion?2:1);
+      const count=oscillators.length+noises.length;sfx.impact(kind);assert.equal(oscillators.length+noises.length,count);
+      if(kind===CombatSound.bossExplosion){assert.equal(oscillators[beforeTones].frequency.start,85);assert.equal(oscillators[beforeTones].frequency.end,27);}
+      finish();
+    }
+    now+=1;sfx.setCombatPaused(true);let silence=oscillators.length+noises.length;
+    for(const kind of Object.values(CombatSound))sfx.impact(kind);assert.equal(oscillators.length+noises.length,silence);
+    sfx.setCombatPaused(false);sfx.setBlocked(true);now+=1;
+    for(const kind of Object.values(CombatSound))sfx.impact(kind);assert.equal(oscillators.length+noises.length,silence);
+    sfx.setBlocked(false);sfx.setMuted(true);now+=1;
+    for(const kind of Object.values(CombatSound))sfx.impact(kind);assert.equal(oscillators.length+noises.length,silence);
+    const mutedCount=oscillators.length;sfx.railFire();assert.equal(oscillators.length,mutedCount);
   }finally{Math.random=originalRandom;globalThis.AudioContext=original;}
+});
+
+
+test('actual Gatling and rail impacts distinguish enemy and boss armor sound events',()=>{
+  for(const boss of [false,true])for(const rail of [false,true]){
+    const g=setup(),pad=g.pads.find(p=>p.kind===(rail?'railgun':'gatling'))!;pad.level=1;
+    const e=enemy(g,pad.x,pad.y+100,10000);if(boss)e.kind='boss';
+    tick(g,.4);
+    const expected=boss?(rail?CombatSound.bossEnergyHit:CombatSound.bossBulletHit):(rail?CombatSound.energyHit:CombatSound.bulletHit);
+    assert.ok(g.craft.sounds.items.some(s=>s.active&&s.kind===expected));
+  }
+});
+
+test('rapid hits coalesce before the sound ring and lethal damage emits one size-specific explosion',()=>{
+  for(const boss of [false,true]){
+    const g=setup(),e=enemy(g,CENTER+180,CENTER,10000);if(boss)e.kind='boss';
+    for(let i=0;i<100;i++)g.damageEnemy(e,1,false,CENTER,CENTER,NaN,NaN,true);
+    const hit=boss?CombatSound.bossBulletHit:CombatSound.bulletHit;
+    assert.equal(g.craft.sounds.items.filter(s=>s.active&&s.kind===hit).length,1);
+    g.craft.update(.1);g.damageEnemy(e,1,false,CENTER,CENTER,NaN,NaN,true);
+    assert.equal(g.craft.sounds.items.filter(s=>s.active&&s.kind===hit).length,2);
+    g.damageEnemy(e,Infinity);g.damageEnemy(e,Infinity);
+    const death=boss?CombatSound.bossExplosion:CombatSound.explosion;
+    assert.equal(g.craft.sounds.items.filter(s=>s.active&&s.kind===death).length,1);
+    g.reset();g.craft.impact(hit);assert.equal(g.craft.soundSerial,1);
+  }
+});
+
+test('arrival immunity and zero damage do not emit impact or destruction sounds',()=>{
+  const g=setup(),e=enemy(g,CENTER+180,CENTER,100);
+  e.arrival=1;g.damageEnemy(e,1000);assert.equal(g.craft.soundSerial,0);
+  e.arrival=0;g.damageEnemy(e,0);assert.equal(g.craft.soundSerial,0);
 });

@@ -1,3 +1,4 @@
+import { CombatSound } from './systems/craft';
 import './style.css';
 import { BALANCE as B } from './config/balance';
 import { Input } from './core/input';
@@ -313,9 +314,10 @@ function frame(now: number): void {
   if (!paused && !adBlocked) {
     if(soundRevision!==game.craft.revision){soundRevision=game.craft.revision;weaponSoundCursor=0;}
     const last=game.craft.soundSerial;
-    for(let serial=Math.max(weaponSoundCursor+1,last-game.craft.sounds.items.length+1);serial<=last;serial++){
+    // Process boss destruction before routine effects can occupy the mixer's voices.
+    for(let priority=0;priority<2;priority++)for(let serial=Math.max(weaponSoundCursor+1,last-game.craft.sounds.items.length+1);serial<=last;serial++){
       const event=game.craft.sounds.items[(serial-1)%game.craft.sounds.items.length];
-      if(event.serial===serial)sfx.weapon(event.kind,event.value);
+      if(event.serial===serial&&(event.kind===CombatSound.bossExplosion)===(priority===0))sfx.weapon(event.kind,event.value);
     }weaponSoundCursor=last;
     if (game.shotSerial !== shots) { sfx.shot(); shots = game.shotSerial; }
     if (game.pickupSerial !== pickups) { sfx.pickup(game.pickupPitch); pickups = game.pickupSerial; }

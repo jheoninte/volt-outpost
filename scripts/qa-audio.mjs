@@ -76,6 +76,36 @@ try {
   });
   assert.ok(mix.peak < 1, `Offline mix clipped: ${mix.peak}`);
   results.push({ name: 'Shipping audio graph worst-case overlap offline render', ...mix });
+  const impacts = await page.evaluate(async () => {
+    const { Sfx } = await import('/src/audio/sfx.ts');
+    const { CombatSound } = await import('/src/systems/craft.ts');
+    const { createAudioGraph } = await import('/src/audio/audioEngine.ts');
+    const offline = new OfflineAudioContext(2, 44100 * 6, 44100);
+    const graph = createAudioGraph(offline, false);
+    let clock = 0;
+    const context = new Proxy(offline, { get(target,key) {
+      if(key==='state')return 'running';if(key==='currentTime')return clock;
+      const value=Reflect.get(target,key,target);return typeof value==='function'?value.bind(target):value;
+    }});
+    const engine={context,sfxBus:graph.sfxBus,userMuted:false,systemMuted:false};
+    const sfx=new Sfx(undefined,undefined,engine);
+    // Native offline QA only: inject the same cached noise length without starting BGM.
+    sfx.noise=offline.createBuffer(1,44100*.6,44100);
+    const noise=sfx.noise.getChannelData(0);let seed=417;
+    for(let i=0;i<noise.length;i++){seed=Math.imul(seed,1664525)+1013904223|0;noise[i]=(seed>>>0)/2147483648-1;}
+    const kinds=Object.entries(CombatSound);
+    for(let i=0;i<kinds.length;i++){clock=.1+i*.9;sfx.impact(kinds[i][1]);}
+    const rendered=await offline.startRendering();const data=rendered.getChannelData(0);
+    return kinds.map(([name],i)=>{
+      let peak=0,energy=0;const from=Math.floor((.1+i*.9)*44100),to=Math.floor((.9+i*.9)*44100);
+      for(let index=from;index<to;index++){peak=Math.max(peak,Math.abs(data[index]));energy+=data[index]**2;}
+      return {name,peak,rms:Math.sqrt(energy/(to-from))};
+    });
+  });
+  assert.equal(impacts.length,6);
+  assert.ok(impacts.every(cue=>cue.peak>.001&&cue.peak<1));
+  results.push({name:'Six shipping impact/explosion synths render audible non-clipping native envelopes',cues:impacts});
+
 
   await page.bringToFront();
   if(await page.locator('#overlay').isVisible())await page.locator('#resume').click();

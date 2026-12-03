@@ -187,6 +187,11 @@ export const BALANCE = {
   ads: { cooldownSeconds: 120, mockMilliseconds: 1000, scrapBoostSeconds: 180, shieldSeconds: 8, shieldThreshold: 0.3 },
   audio: {
     voiceLimit: 24,
+    bossVoiceReserve: 4,
+    impactCooldown: 0.055,
+    bossImpactCooldown: 0.075,
+    explosionCooldown: 0.09,
+    bossExplosionCooldown: 0.6,
     sameSoundCooldown: 0.05,
     teslaCooldown: 0.06,
     normalBpm: 128,

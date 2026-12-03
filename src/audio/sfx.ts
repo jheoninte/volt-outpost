@@ -1,7 +1,7 @@
 import { BALANCE as B } from '../config/balance';
 import { Bgm, type BgmLoader, type MusicReport } from './bgm';
 import { AudioEngine } from './audioEngine';
-import type { WeaponSound } from '../systems/craft';
+import { CombatSound, type CombatSoundKind, type WeaponSound } from '../systems/craft';
 export class Sfx {
   private get context(): AudioContext | null { return this.engine.context; }
   private get output(): GainNode | null { return this.engine.sfxBus; }
@@ -9,6 +9,7 @@ export class Sfx {
   private get muted(): boolean { return this.engine.userMuted; }
   private get blocked(): boolean { return this.engine.systemMuted; }
   get userMuted(): boolean { return this.engine.userMuted; }
+  private readonly impactReady = new Float64Array(6);
   private lastShot = -1;
   private lastPickup = -1;
   private voices = 0;
@@ -30,7 +31,7 @@ export class Sfx {
     try {
       await this.engine.unlock();
       if (this.context && !this.noise) {
-        this.noise = this.context.createBuffer(1, this.context.sampleRate * 0.12, this.context.sampleRate);
+        this.noise = this.context.createBuffer(1, this.context.sampleRate * 0.6, this.context.sampleRate);
         const samples = this.noise.getChannelData(0);
         for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
         this.sync();
@@ -55,8 +56,8 @@ export class Sfx {
     this.chargeGain!.gain.cancelScheduledValues(this.context.currentTime);this.chargeGain!.gain.setValueAtTime(0,this.context.currentTime);
     this.chargeOscillator.stop();this.chargeOscillator=null;this.chargeGain=null;
   }
-  private tone(frequency: number, endFrequency: number, duration: number, type: OscillatorType, gain = 0.4, delay = 0, charge=false): void {
-    if (!this.context || !this.output || this.muted || this.blocked || this.context.state !== 'running' || this.voices >= B.audio.voiceLimit) return;
+  private tone(frequency: number, endFrequency: number, duration: number, type: OscillatorType, gain = 0.4, delay = 0, charge=false, priority=false): void {
+    if (!this.context || !this.output || this.muted || this.blocked || this.context.state !== 'running' || this.voices >= B.audio.voiceLimit-(priority?0:B.audio.bossVoiceReserve)) return;
     const start = this.context.currentTime + delay, oscillator = this.context.createOscillator(), volume = this.context.createGain();
     oscillator.type = type; oscillator.frequency.setValueAtTime(frequency, start); oscillator.frequency.exponentialRampToValueAtTime(Math.max(1, endFrequency), start + duration);
     volume.gain.setValueAtTime(0.001, start); volume.gain.linearRampToValueAtTime(gain, start + (charge?Math.max(.004,duration-.015):.004)); volume.gain.exponentialRampToValueAtTime(0.001, start + duration);
@@ -65,8 +66,8 @@ export class Sfx {
     if(charge){this.chargeOscillator=oscillator;this.chargeGain=volume;}
     oscillator.start(start); oscillator.stop(start + duration + 0.01);
   }
-  private noiseTap(duration: number,gain: number,frequency: number,pitch: number): void {
-    if(!this.context||!this.output||!this.noise||this.muted||this.blocked||this.context.state!=='running'||this.voices>=B.audio.voiceLimit)return;
+  private noiseTap(duration: number,gain: number,frequency: number,pitch: number,priority=false): void {
+    if(!this.context||!this.output||!this.noise||this.muted||this.blocked||this.context.state!=='running'||this.voices>=B.audio.voiceLimit-(priority?0:B.audio.bossVoiceReserve))return;
     const now=this.context.currentTime,source=this.context.createBufferSource(),filter=this.context.createBiquadFilter(),volume=this.context.createGain();
     source.buffer=this.noise;source.playbackRate.value=pitch;filter.type='bandpass';filter.frequency.value=frequency*pitch;filter.Q.value=.7;
     volume.gain.setValueAtTime(.001,now);volume.gain.linearRampToValueAtTime(gain,now+.003);volume.gain.exponentialRampToValueAtTime(.001,now+duration);
@@ -109,7 +110,34 @@ export class Sfx {
     this.tone(95*pitch,32*pitch,.18,'sine',.5);this.tone(2400*pitch,500*pitch,.035,'square',.10);
     this.tone(65*pitch,35*pitch,.12,'sine',.13,.045);
   }
+  impact(kind: CombatSoundKind): void {
+    if(!this.context||!this.output||!this.noise||this.combatPaused||this.muted||this.blocked||this.context.state!=='running')return;
+    const index=kind-CombatSound.bulletHit,now=this.context.currentTime;
+    if(now+1e-9<this.impactReady[index])return;
+    const boss=kind===CombatSound.bossBulletHit||kind===CombatSound.bossEnergyHit;
+    const cooldown=kind===CombatSound.bossExplosion?B.audio.bossExplosionCooldown
+      :kind===CombatSound.explosion?B.audio.explosionCooldown
+      :boss?B.audio.bossImpactCooldown:B.audio.impactCooldown;
+    this.impactReady[index]=now+cooldown;
+    const pitch=.93+Math.random()*.14;
+    if(kind===CombatSound.bossExplosion){
+      // Four reserved voices keep the victory blast audible over saturated rapid fire.
+      this.noiseTap(.42,.34,420,pitch,true);
+      this.tone(85*pitch,27*pitch,.60,'sine',.45,0,false,true);
+      this.noiseTap(.16,.16,2100,pitch,true);
+      this.tone(170*pitch,48*pitch,.32,'triangle',.10,.09,false,true);
+    }else if(kind===CombatSound.explosion){
+      this.noiseTap(.12,.20,650,pitch);this.tone(130*pitch,45*pitch,.14,'sine',.18);
+    }else if(kind===CombatSound.energyHit||kind===CombatSound.bossEnergyHit){
+      this.noiseTap(boss?.065:.035,boss?.10:.055,boss?1350:2300,pitch);
+      this.tone((boss?720:1500)*pitch,(boss?160:550)*pitch,boss?.085:.045,'triangle',boss?.12:.065);
+    }else{
+      this.noiseTap(boss?.045:.019,boss?.11:.065,boss?1100:2400,pitch);
+      this.tone((boss?280:650)*pitch,(boss?105:300)*pitch,boss?.07:.025,'triangle',boss?.10:.04);
+    }
+  }
   weapon(kind: WeaponSound,value: number): void {
+    if(kind>=CombatSound.bulletHit){this.impact(kind as CombatSoundKind);return;}
     if(kind===0)this.shot();else if(kind===1)this.tesla(value);else if(kind===2)this.cryo();else if(kind===3)this.shatter();else if(kind===4)this.railCharge();else if(kind===5)this.railFire();
     else if(kind===6){const now=this.context?.currentTime??0;if(this.combatPaused||now-this.lastPing<.06)return;this.lastPing=now;const pitch=.93+Math.random()*.14;this.tone(2200*pitch,1300*pitch,.045,'triangle',.10);}
     else {const now=this.context?.currentTime??0;if(this.combatPaused||now-this.lastEmp<.1)return;this.lastEmp=now;this.noiseTap(.12,.12,850,1);this.tone(420,90,.18,'sawtooth',.09);}

@@ -1,7 +1,9 @@
 import { ObjectPool } from '../core/pool';
 import { BALANCE as B } from '../config/balance';
 
-export type WeaponSound = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7; // Gatling, Tesla, cryo, shatter, charge, rail.
+export const CombatSound = { bulletHit: 8, energyHit: 9, bossBulletHit: 10, bossEnergyHit: 11, explosion: 12, bossExplosion: 13 } as const;
+export type CombatSoundKind = typeof CombatSound[keyof typeof CombatSound];
+export type WeaponSound = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | CombatSoundKind; // Gatling, Tesla, cryo, shatter, charge, rail.
 
 /** Cosmetic RNG and bounded craft state never consume the economy/combat random stream. */
 export class Craft {
@@ -10,6 +12,8 @@ export class Craft {
   readonly heat = new ObjectPool(24, () => ({ active: false, x: 0, y: 0, endX: 0, endY: 0, life: 0, flash: 0, serial: 0 }));
   readonly stamps = new ObjectPool(8, () => ({ active: false, x: 0, y: 0, life: 0, kind: 0 }));
   readonly sounds = new ObjectPool(64, () => ({ active: false as boolean, serial: 0, kind: 0 as WeaponSound, value: 0 }));
+  private soundTime = 0;
+  private readonly impactReady = new Float64Array(6);
   soundSerial = 0;
   trauma = 0;
   serial = 0;
@@ -21,6 +25,7 @@ export class Craft {
   private casingCursor = 0;
   reset(): void {
     this.scars.clear(); this.bits.clear(); this.heat.clear(); this.stamps.clear();
+    this.soundTime=0;this.impactReady.fill(0);
     this.sounds.clear();this.soundSerial=0;this.trauma=0;
     this.serial = this.railSerial = this.casingCursor = 0; this.seed = 147; this.revision++;
     this.kickX = this.kickY = this.kickVX = this.kickVY = this.bannerTime = 0;
@@ -31,6 +36,15 @@ export class Craft {
   sound(kind: WeaponSound,value=0): void {
     const event=this.sounds.items[this.soundSerial%this.sounds.items.length];
     event.active=true;event.serial=++this.soundSerial;event.kind=kind;event.value=value;
+  }
+  impact(kind: CombatSoundKind): void {
+    const index=kind-CombatSound.bulletHit;
+    if(this.soundTime+1e-9<this.impactReady[index])return;
+    const cooldown=kind===CombatSound.bossExplosion?B.audio.bossExplosionCooldown
+      :kind===CombatSound.explosion?B.audio.explosionCooldown
+      :kind>=CombatSound.bossBulletHit?B.audio.bossImpactCooldown:B.audio.impactCooldown;
+    this.impactReady[index]=this.soundTime+cooldown;
+    this.sound(kind);
   }
   addTrauma(amount: number): void {this.trauma=Math.min(.3,this.trauma+amount);}
   scar(x: number,y: number,size: number,kind = 0,endX = x,endY = y): void {
@@ -78,6 +92,7 @@ export class Craft {
   }
   announce(wave: number,boss: boolean): void { this.bannerTime=1.2;this.bannerWave=wave;this.bannerBoss=boss; }
   update(dt: number): void {
+    this.soundTime+=dt;
     this.bannerTime=Math.max(0,this.bannerTime-dt);
     this.trauma=Math.max(0,this.trauma-dt*2.6);
     this.kickVX+=(-260*this.kickX-26*this.kickVX)*dt;this.kickVY+=(-260*this.kickY-26*this.kickVY)*dt;
