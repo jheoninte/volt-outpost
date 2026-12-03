@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#091515" />
     <title>VOLT OUTPOST — Evolve & Draft</title>
-    <script type="module" crossorigin src="/volt-outpost/assets/index-1IBz44EV.js"></script>
-    <link rel="stylesheet" crossorigin href="/volt-outpost/assets/index-DjIrsBWV.css">
+    <script type="module" crossorigin src="/volt-outpost/assets/index-DP2QFpyK.js"></script>
+    <link rel="stylesheet" crossorigin href="/volt-outpost/assets/index-DdL2UayT.css">
   </head>
   <body>
     <main id="app">
@@ -30,7 +30,37 @@
       <section id="draft" role="dialog" aria-modal="true" aria-labelledby="draft-title" hidden>
         <div class="draft-panel"><span id="draft-heading" class="eyebrow">WAVE 01 CLEAR</span><h2 id="draft-title">다음 전력을 선택하라<span>.</span></h2><p class="draft-subtitle">하나를 선택하세요 · 이번 출격 동안 유지됩니다</p><div id="card-grid"></div><div class="draft-actions"><button id="reroll" disabled>↻ REROLL · Ad</button><button id="take-all" disabled hidden>✦ ALL 3 · Ad</button></div><p class="draft-hint">클릭 · 터치 또는 키보드 1 / 2 / 3</p></div>
       </section>
-      <div id="overlay" hidden><div class="pause-card"><span class="eyebrow" id="overlay-label">SYSTEM STANDBY</span><h2 id="overlay-title">잠시 정지</h2><p id="overlay-description">준비되면 전투를 계속하세요.</p><button id="haptics" aria-pressed="true" hidden>진동 켜짐</button><button id="resume">전투 계속하기 <span>→</span></button></div></div>
+      <div id="overlay" role="dialog" aria-modal="true" aria-labelledby="overlay-title" hidden>
+        <div class="pause-card">
+          <div id="defeat-art" aria-hidden="true" hidden>
+            <svg viewBox="0 0 320 168" fill="none">
+              <ellipse cx="160" cy="145" rx="90" ry="12" fill="#111d24" opacity=".2"/>
+              <path d="M76 92A87 87 0 0 1 246 67M242 105A87 87 0 0 1 104 142" stroke="#be744b" stroke-width="3" stroke-dasharray="6 9" opacity=".5"/>
+              <path d="M111 29L147 21L155 54L140 78L151 99L139 137L99 126L80 99L88 50Z" fill="#4b6262" stroke="#17252d" stroke-width="6"/>
+              <path d="M174 29L206 31L232 58L236 105L212 133L174 140L161 106L175 80L162 59Z" fill="#758982" stroke="#17252d" stroke-width="6"/>
+              <path d="M100 51L122 39L137 40M189 47L207 54L216 73M101 107L118 118M189 122L210 110" stroke="#e8cc83" stroke-width="9"/>
+              <path d="M144 63A35 35 0 0 0 139 112L151 92L143 81L154 68M177 62L167 81L179 94L171 114A35 35 0 0 0 177 62" fill="#dc8854" stroke="#263939" stroke-width="7"/>
+              <path d="M161 33L152 63L168 80L154 101L165 132" stroke="#ffb16e" stroke-width="3"/>
+              <path d="M61 41L72 54M251 37L244 53M263 105L279 110M55 119L69 112M157 6V17" stroke="#c66b49" stroke-width="4"/>
+              <path d="M77 69L67 78L56 65M256 75L267 64L279 79M123 13L119 4" stroke="#ecb76b" stroke-width="5"/>
+              <path d="M126 143H138M148 149H160M172 147H184M195 143H207" stroke="#a5764d" stroke-width="4"/>
+            </svg>
+          </div>
+          <span class="eyebrow" id="overlay-label">SYSTEM STANDBY</span>
+          <h2 id="overlay-title">잠시 정지</h2>
+          <p id="overlay-description">준비되면 전투를 계속하세요.</p>
+          <div id="run-results" hidden>
+            <div class="result-wave"><span>최종 방어선</span><strong id="result-wave">WAVE 01</strong></div>
+            <div class="result-stats">
+              <div><span>방어 시간</span><strong id="result-time">0:00</strong></div>
+              <div><span>격파</span><strong id="result-kills">0</strong></div>
+              <div><span>수집한 자원</span><strong id="result-scrap">0</strong></div>
+            </div>
+          </div>
+          <button id="haptics" aria-pressed="true" hidden>진동 켜짐</button>
+          <button id="resume">전투 계속하기 <span>→</span></button>
+        </div>
+      </div>
     </main>
   </body>
 </html>
