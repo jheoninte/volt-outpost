@@ -1,0 +1,94 @@
+/* iOS art direction: machined gunmetal, luminous cyan instruments, amber power.
+   Kept separate from the published workshop web edition. */
+.build-illustration{display:none}
+/* env() values are the physical cutouts; breathing room is added inside them.
+   Named inset tokens also allow QA to emulate notches on Chromium. */
+.ios-foundry{--device-top:env(safe-area-inset-top,0px);--device-bottom:env(safe-area-inset-bottom,0px);--device-left:env(safe-area-inset-left,0px);--device-right:env(safe-area-inset-right,0px);--hud-top:calc(var(--device-top) + 16px);--hud-bottom:calc(var(--device-bottom) + 16px);--hud-left:calc(var(--device-left) + 16px);--hud-right:calc(var(--device-right) + 16px)}
+.ios-foundry{--instrument:#b2eef0;--power:#ffcf73;--edge:#83cbd1;--panel:linear-gradient(135deg,#304750f5 0%,#14262ef5 38%,#0b171ef5 72%,#253e46f5 100%);--cut:polygon(10px 0,calc(100% - 10px) 0,100% 10px,100% calc(100% - 10px),calc(100% - 10px) 100%,10px 100%,0 calc(100% - 10px),0 10px);color:#e2f5f1}
+.ios-foundry .topbar{left:var(--hud-left);right:var(--hud-right);top:var(--hud-top);gap:10px}
+.ios-foundry .brand{gap:7px;transform:none;font-size:30px;font-style:italic;font-weight:900;letter-spacing:1.8px;color:#daf7f4;line-height:.86;text-shadow:0 2px #09151f,0 0 18px #70dce33b}
+.ios-foundry .brand-icon{display:block;color:var(--power);font-size:63px;line-height:1;text-shadow:0 0 17px #ffb84780;transform:skew(-8deg)}
+.ios-foundry .brand div>span{font-size:19px;color:#c8e8e6;letter-spacing:1.8px;margin-top:5px}
+.ios-foundry .brand small{display:block;font-family:Arial,sans-serif;font-size:7px;letter-spacing:1px;margin-top:7px;color:#a6c8cb}
+.ios-foundry #mute,.ios-foundry #pause{width:48px;height:48px;min-width:48px;min-height:48px;clip-path:var(--cut);border:0;border-radius:0;background:linear-gradient(145deg,#a9e8ec,#3d6c78 35%,#18303a 55%,#81dce3);padding:2px;position:relative;isolation:isolate;color:#d1fbff;text-shadow:0 0 10px #80e4ed80;box-shadow:none;font-size:27px;transition:filter .12s,opacity .12s}
+.ios-foundry #mute::before,.ios-foundry #pause::before{content:'';position:absolute;inset:2px;clip-path:var(--cut);background:linear-gradient(135deg,#35515a,#12252f 60%,#25434b);z-index:-1;box-shadow:inset 0 0 14px #81dfeb26}
+.ios-foundry #mute:hover,.ios-foundry #pause:hover{filter:brightness(1.18)}
+.ios-foundry #mute:active,.ios-foundry #pause:active{transform:none;filter:brightness(1.45)}
+.ios-foundry #mute[aria-pressed=true]{color:#ffce7c}
+.ios-foundry .mission{top:calc(var(--hud-top) + 82px);left:var(--hud-left);width:190px;max-width:none;padding:0 0 10px;background:linear-gradient(90deg,#0b1923d9,#13252b00)}
+.ios-foundry .wallet-row{gap:12px;font-size:23px;color:var(--power);letter-spacing:0;align-items:baseline}
+.ios-foundry .wallet-row strong{font-size:48px;font-style:italic;font-weight:900;color:#ffd37a;text-shadow:0 2px #5e3e16,0 0 15px #ffb52a45;letter-spacing:-1px}
+.ios-foundry .bot-count,.ios-foundry .bot-count strong{font-family:Arial,sans-serif;font-size:12px;color:#b3dfe0;font-style:italic;white-space:nowrap;text-shadow:none;letter-spacing:0}
+.ios-foundry .wallet-row .bot-count strong{font-family:Arial,sans-serif;font-size:14px;color:#b3dfe0;text-shadow:none;letter-spacing:0}
+.ios-foundry .combo-label{font-size:10px;font-style:italic;margin-top:7px;gap:8px;color:#b6d9dc;letter-spacing:.02em}
+.ios-foundry .combo-label>span{color:var(--power);white-space:nowrap}
+.ios-foundry .combo-track{height:3px;margin-top:6px;background:#11242b;border-bottom:1px solid #759da0}
+.ios-foundry #combo-fill{background:#ffd071}
+.ios-foundry .telemetry,.ios-foundry .wave-hud,.ios-foundry #build-context,.ios-foundry footer{border:1px solid var(--edge);border-radius:0;background:var(--panel);clip-path:var(--cut);box-shadow:inset 0 0 0 3px #0c1b23,inset 0 0 18px #78e8ee15}
+.ios-foundry .telemetry::before,.ios-foundry .wave-hud::before,.ios-foundry #build-context::before{content:'';position:absolute;top:3px;left:12px;width:25px;height:2px;background:#b7fbff;box-shadow:0 0 8px #63e9f4;pointer-events:none}
+.ios-foundry .telemetry{right:var(--hud-right);top:calc(var(--hud-top) + 86px);width:150px;padding:11px 12px 13px}
+.ios-foundry .core-row{font-size:11px;font-style:italic;color:#e1f8f5;letter-spacing:0}
+.ios-foundry .core-row strong{color:#d0f7f5;font-size:12px}
+.ios-foundry .health-track{height:12px;border:2px solid #08171e;border-radius:9px;box-shadow:0 0 0 1px #547c85,0 0 12px #55eced20;margin-top:7px;overflow:hidden}
+.ios-foundry #core-fill{background:repeating-linear-gradient(110deg,#57e4df 0 6px,#85ffef 6px 7px,#25a7b4 7px 8px);box-shadow:0 0 9px #7ffff9}
+.ios-foundry .telemetry .stats{display:none}
+.ios-foundry .wave-hud{top:calc(var(--hud-top) + 166px);right:var(--hud-right);left:auto;transform:none;width:178px;min-height:58px;padding:12px 12px 10px;align-items:flex-end;gap:6px;flex-direction:column;border-top-color:#ffce70}
+.ios-foundry .wave-hud::before{background:#ffd478;box-shadow:0 0 9px #ffb83a}
+.ios-foundry .wave-hud strong{font-size:18px;letter-spacing:0;font-style:italic;color:#ffe0a0;font-weight:900;line-height:1}
+.ios-foundry .wave-hud>span{font-size:11px;font-style:italic;color:#b1dadd;letter-spacing:.05em}
+.ios-foundry #perk-list{left:var(--hud-left);top:calc(var(--hud-top) + 182px);max-width:160px;gap:6px}
+.ios-foundry .perk-badge{background:linear-gradient(135deg,#355661,#10272f);border:1px solid #7ccdd2;color:#ccffff;clip-path:polygon(5px 0,calc(100% - 5px) 0,100% 5px,100% calc(100% - 5px),calc(100% - 5px) 100%,5px 100%,0 calc(100% - 5px),0 5px);border-radius:0;min-width:30px;height:30px;font-size:17px}
+.ios-foundry .perk-badge.epic{border-color:#ffcd70;color:#ffda8c;background:#493e2a}
+.ios-foundry #build-context{top:auto;left:var(--hud-left);bottom:calc(var(--hud-bottom) + 72px);width:min(390px,calc(100% - 32px));min-height:105px;padding:15px 15px 14px 94px;border-left-width:1px}
+.ios-foundry #build-context>div:first-child{align-items:center;flex-direction:row;gap:8px}
+.ios-foundry .build-illustration{display:block;position:absolute;left:0;top:4px;width:94px;height:94px;pointer-events:none;filter:drop-shadow(0 8px 4px #0008)}
+.ios-foundry #build-name{font-size:16px;letter-spacing:0;color:#f0fbf8}
+.ios-foundry #build-cost{font-size:13px;letter-spacing:0;color:#ffda82}
+.ios-foundry #build-action{font-size:12px;line-height:1.4;color:#b8dddd;margin-top:7px;word-break:keep-all}
+.ios-foundry .build-track{height:4px;margin-top:10px;background:#06171e;box-shadow:0 1px #587f87}
+.ios-foundry .build-track i{background:#80e9e6;box-shadow:0 0 9px #80faff}
+.ios-foundry footer{left:var(--hud-left);right:var(--hud-right);bottom:var(--hud-bottom);padding:11px 12px;min-height:44px}
+.ios-foundry .controls{color:#bcdade;font-size:11px;gap:5px;justify-content:center;width:100%;line-height:1.5}
+.ios-foundry .controls .key,.ios-foundry .controls .desktop-copy,.ios-foundry .controls i{display:none}
+.ios-foundry .touch-copy{display:inline}
+.ios-foundry #toast{top:calc(var(--hud-top) + 242px);background:#0d242eee;color:#ffdb95;border-left:3px solid #ffd071;font-size:13px}
+.ios-foundry #overlay:not(.is-gameover) .pause-card{border:1px solid var(--edge);border-top:3px solid #ffd071;background:var(--panel);color:#ecfcf8;clip-path:var(--cut);box-shadow:inset 0 0 24px #61d8e819;padding:28px}
+.ios-foundry #overlay:not(.is-gameover) .pause-card>.eyebrow{color:#91dce0}
+.ios-foundry #overlay:not(.is-gameover) .pause-card p{color:#b8d6d7}
+.ios-foundry #overlay:not(.is-gameover) .pause-card button{clip-path:var(--cut);border:1px solid #ffe0a2;background:linear-gradient(135deg,#885d28,#3e301e);color:#ffe4aa;border-radius:0;min-height:52px;box-shadow:inset 0 0 15px #ffc85524}
+.ios-foundry #draft{background:linear-gradient(135deg,#081720f7,#172d35f7)}
+.ios-foundry .draft-panel>.eyebrow{color:#ffd071}
+.ios-foundry .draft-panel h2{color:#e2f5f1}
+/* Keep physical work-order cards and their actual effect diagrams. */
+.ios-foundry .perk-card{border:1px solid #bbaa7b;box-shadow:0 5px 0 #08151c,0 0 0 2px #6a9a9e33}
+@media(min-width:651px) and (min-height:501px){
+ .ios-foundry .brand{font-size:39px}.ios-foundry .brand div>span{font-size:25px}.ios-foundry .brand small{font-size:9px}
+ .ios-foundry .telemetry{width:210px}.ios-foundry .core-row{font-size:14px}.ios-foundry .wave-hud{width:210px;top:calc(var(--hud-top) + 166px)}
+ .ios-foundry .mission{width:260px}.ios-foundry .wallet-row strong{font-size:62px}.ios-foundry .bot-count,.ios-foundry .bot-count strong{font-size:17px}.ios-foundry .combo-label{font-size:13px}
+ .ios-foundry #perk-list{top:calc(var(--hud-top) + 205px);max-width:240px}
+}
+@media(max-width:374px){.ios-foundry .telemetry{width:132px;padding:11px 9px}.ios-foundry .core-row{font-size:10px}.ios-foundry .mission{width:148px}.ios-foundry .wallet-row{gap:6px;font-size:16px}.ios-foundry .wallet-row strong{font-size:32px}.ios-foundry .bot-count,.ios-foundry .wallet-row .bot-count strong{font-size:11px}.ios-foundry .brand{font-size:25px;gap:4px}.ios-foundry .brand div>span{font-size:16px}.ios-foundry .brand-icon{font-size:49px}.ios-foundry .brand small{font-size:6px;letter-spacing:0;white-space:nowrap}.ios-foundry #build-context{padding-left:83px}.ios-foundry .build-illustration{width:82px}.ios-foundry #build-name{font-size:14px}}
+
+/* Portrait instruments: a modest size increase without consuming the arena. */
+.ios-foundry #mute,.ios-foundry #pause{width:52px;height:52px;min-width:52px;min-height:52px}
+.ios-foundry .combo-label{font-size:11px}
+.ios-foundry .bot-count,.ios-foundry .wallet-row .bot-count strong{font-size:14px}
+.ios-foundry .core-row{font-size:12px}.ios-foundry .core-row strong{font-size:14px}
+.ios-foundry .wave-hud strong{font-size:20px}.ios-foundry .wave-hud>span{font-size:12px}
+.ios-foundry .controls{font-size:13px}
+.ios-foundry #build-name{font-size:17px}.ios-foundry #build-cost{font-size:14px}.ios-foundry #build-action{font-size:14px}
+.ios-foundry #build-context{width:min(390px,calc(100% - var(--hud-left) - var(--hud-right)));bottom:calc(var(--hud-bottom) + 72px)}
+.ios-foundry.draft-open #app::after{content:'';position:absolute;inset:0;z-index:29;background:#0b1c24f5;pointer-events:none}
+.ios-foundry #draft{top:calc(var(--hud-top) + 72px);padding:8px var(--hud-right) var(--hud-bottom) var(--hud-left);place-items:start center;scroll-padding-block:12px var(--hud-bottom)}
+.ios-foundry .draft-panel{padding-bottom:0}
+.ios-foundry .draft-panel>.eyebrow{font-size:13px}
+.ios-foundry .draft-subtitle{font-size:15px;color:#c0dadd}
+.ios-foundry .perk-card{border:2px solid var(--card-color)}
+.ios-foundry #overlay{padding:var(--hud-top) var(--hud-right) var(--hud-bottom) var(--hud-left)}
+.ios-foundry .pause-card{max-width:100%;max-height:calc(100dvh - var(--hud-top) - var(--hud-bottom));overscroll-behavior:contain}
+@media(max-width:374px){
+ .ios-foundry .brand{font-size:24px}.ios-foundry .brand div>span{font-size:15px}.ios-foundry .brand-icon{font-size:44px}
+ .ios-foundry .core-row{font-size:11px}.ios-foundry .core-row strong{font-size:13px}
+ .ios-foundry .combo-label{font-size:10px}.ios-foundry .wallet-row .bot-count strong,.ios-foundry .bot-count{font-size:12px}
+ .ios-foundry #build-name{font-size:15px}.ios-foundry #build-context>div:first-child{flex-wrap:wrap;gap:4px}
+}

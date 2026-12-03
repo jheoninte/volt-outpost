@@ -4,7 +4,9 @@ Poki를 목표로 개발하는 Vite + TypeScript + Canvas 기지 방어 타이�
 
 **공개 플레이:** [jheoninte.github.io/volt-outpost](https://jheoninte.github.io/volt-outpost/)
 
-**iOS 앱 준비:** `codex/ios-app` 브랜치에 Xcode 프로젝트·앱 아이콘·음악과 네이티브 진동을 포함했습니다. Mac에서 `npm ci` → `npm run ios:sync` → `npm run ios:open`으로 이어집니다. [iOS 실행 및 TestFlight/App Store 제출 안내](docs/ios-release.md)를 참고하세요. Apple 서명·실기기 검증·스토어 제출은 별도 단계입니다.
+**iOS 콘솔 등록:** VOLT OUTPOST / `com.interest.voltoutpost`로 앱·IAP·AdMob·Firebase/Analytics를 준비했습니다. 식별자·현재 연결 범위·Mac 작업은 [콘솔 인계 기록](docs/ios-console-handoff.md)에 있습니다. 실제 광고·구매·분석 SDK 구현은 Mac에서 이어갑니다.
+
+**iOS 앱 준비:** `codex/ios-app` 브랜치에 Xcode 프로젝트·앱 아이콘·음악과 네이티브 진동을 포함했습니다. Mac에서 `npm ci` → `npm run ios:sync` → `npm run ios:open`으로 이어집니다. `npm run qa:ios`로 테스트·앱 리소스 동기화·패키지·모바일 브라우저를 함께 검사합니다(최초 `npm run qa:visual:install`). [iOS 실행 및 TestFlight/App Store 제출 안내](docs/ios-release.md)를 참고하세요. Apple 서명·실기기 검증·스토어 제출은 별도 단계입니다.
 
 휴대폰에서는 화면을 드래그해 이동합니다. 음악은 첫 터치 후 재생됩니다. 공개 플레이용 빌드는 개발 치트·모의 광고를 포함하지 않으며 실제 광고는 비활성화되어 있습니다.
 
@@ -15,7 +17,7 @@ Poki를 목표로 개발하는 Vite + TypeScript + Canvas 기지 방어 타이�
 ```sh
 npm install
 npm run dev          # http://127.0.0.1:5173/ · 명시적 DEV MOCK 광고
-npm test             # 자동 검사 80개
+npm test             # 자동 검사 104개
 npm run qa:visual    # 개발 서버의 데스크톱/모바일 20종 결정적 캡처
 npm run qa:micro     # 카드 전환/일시정지 + 움직이는 보스/부하 장면 검사
 npm run qa:audio     # 실제 MP3 디코딩/믹서/필터/음소거 브라우저 검사

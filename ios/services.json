@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "recordedOn": "2026-12-03",
+  "apple": {
+    "name": "VOLT OUTPOST",
+    "bundleId": "com.interest.voltoutpost",
+    "teamId": "79978S7426",
+    "appStoreId": "6842262364",
+    "sku": "volt-outpost-ios",
+    "primaryLocale": "ko",
+    "releaseMode": "manual"
+  },
+  "purchases": [
+    {
+      "productId": "com.interest.voltoutpost.remove_ads",
+      "appleId": "6842264618",
+      "name": "Remove Ads",
+      "type": "non-consumable",
+      "baseCountry": "USA",
+      "baseCurrency": "USD",
+      "basePrice": "2.99",
+      "fulfillment": "Remove automatic interstitials; keep optional rewarded ads.",
+      "runtimeImplemented": false
+    },
+    {
+      "productId": "com.interest.voltoutpost.starter_pack",
+      "appleId": "6842265300",
+      "name": "Starter Pack",
+      "type": "non-consumable",
+      "baseCountry": "USA",
+      "baseCurrency": "USD",
+      "basePrice": "4.99",
+      "fulfillment": "Pending owner decision; do not offer for purchase before implementation.",
+      "runtimeImplemented": false
+    }
+  ],
+  "firebase": {
+    "projectId": "volt-outpost",
+    "projectNumber": "845437199801",
+    "appId": "1:845437199801:ios:869eb367fcd4da2b0c4268",
+    "configPath": "ios/config/GoogleService-Info.plist",
+    "plan": "Spark",
+    "analyticsAccountId": "192123763",
+    "analyticsAccountName": "Default Account for Firebase",
+    "analyticsPropertyId": "566987095",
+    "analyticsStreamId": "16467808434",
+    "analyticsConsoleLinked": true,
+    "runtimeImplemented": false
+  },
+  "admob": {
+    "appId": "ca-app-pub-6762072012517736~3197999546",
+    "publisherId": "pub-6762072012517736",
+    "rewardedUnit": "ca-app-pub-6762072012517736/5576750878",
+    "rewardedName": "ios_rewarded",
+    "rewardAmount": 1,
+    "rewardItem": "Reward",
+    "interstitialUnit": "ca-app-pub-6762072012517736/2783066577",
+    "interstitialName": "ios_interstitial",
+    "storeListingLinked": false,
+    "firebaseLinkStatus": "pending-cross-account-permissions",
+    "runtimeImplemented": false
+  }
+}

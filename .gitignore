@@ -9,6 +9,7 @@ ios/App/App/config.xml
 ios/App/Pods/
 ios/App/build/
 ios/DerivedData/
+ios/config/*.plist
 **/xcuserdata/
 *.xcarchive/
 *.ipa

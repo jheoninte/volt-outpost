@@ -17,7 +17,12 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+      - run: npm test
       - run: npm run ios:sync
+      - run: npm run ios:check
+      - name: Validate Apple property lists
+        run: |
+          plutil -lint ios/App/App/Info.plist ios/App/App/PrivacyInfo.xcprivacy
       - name: Build unsigned simulator app
         run: |
           xcodebuild -version

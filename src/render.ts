@@ -9,6 +9,8 @@ import { CameraSpring } from './core/microJuice';
 import { EdgeIndicators } from './rendering/edgeIndicators';
 import { BattleScars, lightningPoints, drawCraftGround, drawCraftBits, drawCraftBanner, chargeArc } from './rendering/craft';
 import { drawCoreRupture } from './rendering/defeat';
+import { FoundryDeck, drawFoundryImpacts } from './rendering/foundry';
+import { isNativeApp } from './core/nativeShell';
 
 const TRAIL_COLORS = ['#edc979', '#87eaff', '#ffba6b'];
 const NO_DASH: number[] = [];
@@ -19,7 +21,8 @@ const RAIL_DASH = [5,5];
 
 export function createRenderer(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, game: Game, input: Input) {
 const { player, enemies, bullets, particles } = game;
-const background = new BackgroundCache();
+const foundry = import.meta.env.MODE === 'ios' || isNativeApp ? new FoundryDeck() : null;
+const background = foundry ?? new BackgroundCache();
 const glows = new GlowAtlas();
 const art = workshopArt();
 canvas.dataset.backgroundPaints = String(background.paintCount);
@@ -151,12 +154,13 @@ function foregroundMicro(): void {
   ctx.restore();
 }
 function core(): void {
+  if(foundry&&!game.gameOver)foundry.reactor(ctx,half,half,elapsed,reducedMotion);
   if(!game.gameOver){ctx.save();ctx.globalCompositeOperation='lighter';ctx.fillStyle=coreGlow;ctx.fillRect(half-185,half-185,370,370);ctx.restore();}
   if(game.shield>0)ring(half,half,95,'#8af4f1',5);
   contactShadow(half,half+20,51,22);
   ctx.save(); if(game.gameOver)ctx.globalAlpha=.38;
-  art.draw(ctx,1,half,half,132); ctx.restore();
-  if(game.coreHp<=game.coreMax*.5)art.draw(ctx,34,half,half,132);
+  art.draw(ctx,1,half,half,foundry?154:132); ctx.restore();
+  if(game.coreHp<=game.coreMax*.5)art.draw(ctx,34,half,half,foundry?154:132);
   if(game.gameOver)return;
   if(game.coreHp/game.coreMax<=B.micro.warningHp)ring(half,half,55,'#ff806966',2);
   ring(half,half-10,23+Math.sin(elapsed*3)*2,'#93e8d12b',3);
@@ -187,7 +191,7 @@ function drawPads(): void {
     ctx.save();ctx.translate(pad.x,pad.y);
     art.draw(ctx,6,0,2,103);
     if(first||pad.occupied){ctx.strokeStyle=first?'#f4c172':'#8bdacb';ctx.lineWidth=2;ctx.setLineDash(PAD_DASH);ctx.lineDashOffset=reducedMotion?0:-elapsed*14;ctx.beginPath();ctx.arc(0,0,42,0,Math.PI*2);ctx.stroke();ctx.setLineDash(NO_DASH);}
-    if(pad.level>0&&pad.isTurret){if(pad.disabled>0)ctx.globalAlpha=.48;drawTurret(ctx,pad,elapsed,reducedMotion);ctx.globalAlpha=1;}
+    if(pad.level>0&&pad.isTurret){if(pad.disabled>0)ctx.globalAlpha=.48;ctx.save();if(foundry)ctx.scale(1.12,1.12);drawTurret(ctx,pad,elapsed,reducedMotion);ctx.restore();ctx.globalAlpha=1;}
     else if(pad.kind==='collector'||pad.kind==='repair')art.draw(ctx,pad.kind==='repair'?21:20,0,0,pad.level>0?68:48);
     else if(pad.level===0&&pad.isTurret){ctx.globalAlpha=.28;art.draw(ctx,8+(pad.kind==='gatling'?0:pad.kind==='tesla'?1:pad.kind==='cryo'?2:3)*3,0,0,63);ctx.globalAlpha=1;}
     else{ctx.fillStyle='#b4c8bb';ctx.font=`bold ${Math.max(28,22/scale)}px Segoe UI,sans-serif`;ctx.textAlign='center';ctx.fillText(pad.kind==='weapon'?'↑':'+',0,9);}
@@ -301,6 +305,10 @@ function drawBeams(): void {
     if(beam.kind===1){
       lightningPoints(lightningX,lightningY,beam.x,beam.y,beam.endX,beam.endY,elapsed,beam.x+beam.y);
       ctx.beginPath();ctx.moveTo(lightningX[0],lightningY[0]);for(let i=1;i<7;i++)ctx.lineTo(lightningX[i],lightningY[i]);
+      if(foundry){
+        ctx.globalAlpha=life*.12;ctx.lineWidth=16;ctx.strokeStyle=beam.color;ctx.stroke();
+        ctx.globalAlpha=life*.45;glows.draw(ctx,beam.endX,beam.endY,25,beam.color==='#FBBF24'?3:1);
+      }
       ctx.globalAlpha=life*.5;ctx.lineWidth=4;ctx.strokeStyle=beam.color;ctx.stroke();
       ctx.globalAlpha=life;ctx.lineWidth=1.5;ctx.strokeStyle='#ffffff';ctx.stroke();
     }else if(beam.pulse){
@@ -314,6 +322,10 @@ function drawBeams(): void {
       }else{ctx.globalAlpha=life;ring(beam.x,beam.y,radius,beam.color,beam.width);}
     }else{
       ctx.beginPath();ctx.moveTo(beam.x,beam.y);ctx.lineTo(beam.endX,beam.endY);
+      if(foundry&&beam.kind===3){
+        ctx.globalAlpha=life*.08;ctx.lineWidth=32*life;ctx.strokeStyle=beam.color;ctx.stroke();
+        ctx.globalAlpha=life*.5;glows.draw(ctx,beam.x,beam.y,32*life,3);glows.draw(ctx,beam.endX,beam.endY,42*life,3);
+      }
       ctx.globalAlpha=life*.2;ctx.lineWidth=(beam.width+6)*(beam.kind===3?life:1);ctx.strokeStyle=beam.color;ctx.stroke();
       ctx.globalAlpha=life*.7;ctx.lineWidth=beam.kind===3?Math.max(.5,5*life):beam.width;ctx.strokeStyle=beam.kind===3?'#ffe8b5':beam.color;ctx.stroke();
     }
@@ -358,7 +370,8 @@ function render(paused: boolean, presentationDt = 0): void {
     const cos = Math.cos(game.shakeAngle), sin = Math.sin(game.shakeAngle);
     ctx.translate(cos * along - sin * across, sin * along + cos * across);
   }
-  ctx.scale(scale, scale); ctx.translate(-camera.x, -camera.y); ctx.imageSmoothingEnabled = false;
+  ctx.scale(scale, scale); ctx.translate(-camera.x, -camera.y); ctx.imageSmoothingEnabled = !!foundry;
+  if(foundry)ctx.imageSmoothingQuality='high';
   floor(); scars.sync(game);scars.draw(ctx);energyWires();drawCraftGround(ctx,game,scale);
   for (const decal of game.decals.items) {
     if (!decal.active) continue;
@@ -367,7 +380,7 @@ function render(paused: boolean, presentationDt = 0): void {
     ctx.beginPath(); ctx.ellipse(0, 0, decal.radius, decal.radius * 0.52, 0, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#7198bb33'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-decal.radius, -3); ctx.lineTo(0, 6); ctx.lineTo(decal.radius, -7); ctx.stroke(); ctx.restore();
   }
-  groundMicro(); drawFields(); telegraphs(); drawEmpTelegraphs(ctx,game,scale);
+  groundMicro(); if(foundry)drawFoundryImpacts(ctx,game,glows,reducedMotion); drawFields(); telegraphs(); drawEmpTelegraphs(ctx,game,scale);
   ring(player.x, player.y, B.player.range, '#b8d56b09');
   drawPads();
   drawScrap();
@@ -422,7 +435,7 @@ function render(paused: boolean, presentationDt = 0): void {
     rect(b.x - 1.5, b.y - 1.5, 3, 3, '#ffffff');
   }
   ctx.restore();
-  drawBeams();
+  drawBeams(); if(foundry)foundry.explosions(ctx,game,reducedMotion);
   for(const pad of game.pads)if(pad.isTurret&&pad.disabled>0){ctx.save();ctx.translate(pad.x,pad.y);drawDisabledTurret(ctx,elapsed,pad.disabled,reducedMotion);ctx.restore();}
   drawDrones();
   drawGuide();

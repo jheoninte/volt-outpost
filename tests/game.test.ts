@@ -20,6 +20,7 @@ import { barrelKick } from '../src/entities/turret';
 import { CombatSound } from '../src/systems/craft';
 import { BattleScars, lightningPoints, drawCraftGround } from '../src/rendering/craft';
 import './pushPull.test.js';
+import './nativeLifecycle.test.js';
 
 function seeded(seed = 7) { return () => { seed = (Math.imul(seed, 1664525) + 1013904223) | 0; return (seed >>> 0) / 4294967296; }; }
 function setup(): Game { const g = new Game(seeded(), false); g.player.cooldown = Infinity; return g; }

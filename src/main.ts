@@ -1,5 +1,6 @@
 import { CombatSound } from './systems/craft';
 import './style.css';
+import './ios-foundry.css';
 import { BALANCE as B } from './config/balance';
 import { Input } from './core/input';
 import { Haptics } from './core/haptics';
@@ -17,6 +18,12 @@ import { workshopArt } from './rendering/workshopArt';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 const app = document.querySelector<HTMLElement>('#app')!;
+// The explicit build mode also covers local release QA without a native bridge.
+const iosApp = import.meta.env.MODE === 'ios' || isNativeApp;
+document.body.classList.toggle('ios-foundry', iosApp);
+if (iosApp) {
+  document.querySelectorAll<HTMLElement>('.boosters, .draft-actions, .build-tag').forEach(element => { element.hidden = true; });
+}
 for (const event of ['contextmenu', 'selectstart', 'dragstart']) {
   app.addEventListener(event, event => event.preventDefault());
 }
@@ -83,6 +90,12 @@ const buildName = document.querySelector<HTMLElement>('#build-name')!;
 const buildCost = document.querySelector<HTMLElement>('#build-cost')!;
 const buildAction = document.querySelector<HTMLElement>('#build-action')!;
 const buildFill = document.querySelector<HTMLElement>('#build-fill')!;
+// A single cached illustration follows the real nearby pad, never a fake HUD control.
+const buildArt = document.createElement('canvas');
+buildArt.className = 'build-illustration'; buildArt.width = buildArt.height = 192;
+buildArt.setAttribute('aria-hidden', 'true'); buildContext.append(buildArt);
+const buildArtCtx = buildArt.getContext('2d')!;
+let buildArtKey = '';
 let muted = sfx.userMuted, focusLost = false, nativeSuspended = false, draftRevision = -1, draftWasOpen = false;
 let shots = 0, pickups = 0, evolutions = 0, waves = 0;
 let weaponSoundCursor=0,soundRevision=game.craft.revision;
@@ -227,12 +240,12 @@ const debug = import.meta.env.DEV ? new BalanceDebug(game, () => !adBlocked && !
 }, () => metrics?.fps ?? 0) : null;
 
 function setPaused(value: boolean): void {
-  if (adBlocked && !value) return;
+  if (!value && (adBlocked || focusLost || document.hidden || initializing)) return;
   if (game.gameOver && !value) return;
   paused = value; input.clear(); accumulator = 0; previousTime = performance.now();
   haptics.setBlocked(value || adBlocked || focusLost || game.gameOver || initializing || document.hidden);
   overlay.hidden = !value;
-  pauseButton.textContent = value ? '▶' : 'Ⅱ';
+  pauseButton.setAttribute('aria-pressed', String(value));
   pauseButton.setAttribute('aria-label', value ? '계속하기' : '일시정지');
   if (value) resumeButton.focus(); else canvas.focus({ preventScroll: true });
   refreshDraft();
@@ -291,6 +304,12 @@ function updateHud(): void {
   }
   buildContext.hidden = !focusPad;
   if (focusPad) {
+    const artIndex = focusPad.isTurret ? 8 + (focusPad.kind === 'gatling' ? 0 : focusPad.kind === 'tesla' ? 1 : focusPad.kind === 'cryo' ? 2 : 3) * 3 + (focusPad.level >= 6 ? 2 : focusPad.level >= 3 ? 1 : 0) : focusPad.kind === 'core' ? 1 : focusPad.kind === 'repair' ? 21 : focusPad.kind === 'collector' ? 20 : 0;
+    const key = `${artIndex}`;
+    if (key !== buildArtKey) {
+      buildArtKey = key; buildArtCtx.clearRect(0, 0, 192, 192);
+      workshopArt().draw(buildArtCtx, artIndex, 96, 104, 226);
+    }
     const maxed = focusPad.level >= focusPad.limit && !(focusPad.kind === 'core' && game.coreHp < game.coreMax);
     buildName.textContent = `${focusPad.label} · Lv.${focusPad.level}`;
     buildCost.textContent = maxed ? 'MAX' : `◇ ${focusPad.paid}/${focusPad.cost}`;
@@ -299,7 +318,7 @@ function updateHud(): void {
   }
   const percent = Math.max(0, Math.ceil(game.coreHp / game.coreMax * 100));
   healthText.textContent = `${percent}%`; healthFill.style.width = `${percent}%`;
-  healthFill.style.background = percent < 30 ? '#e28b62' : '#8fc7ad';
+  healthFill.style.background = percent < 30 ? '#e28b62' : iosApp ? '' : '#8fc7ad';
   killsText.textContent = String(game.kills).padStart(3, '0');
   timeText.textContent = `${String(Math.floor(game.elapsed / 60)).padStart(2, '0')}:${String(Math.floor(game.elapsed % 60)).padStart(2, '0')}`;
   walletText.textContent = String(game.wallet);
@@ -409,16 +428,16 @@ async function boot(): Promise<void> {
     if (!active && !game.gameOver) setPaused(true);
     syncActivity();
   });
-  const pokiBuild = !isNativeApp && import.meta.env.VITE_POKI_ENABLED === 'true';
+  const pokiBuild = !iosApp && import.meta.env.VITE_POKI_ENABLED === 'true';
   const api = pokiBuild ? await loadPokiSDK() : undefined;
-  sdk = new PokiClient(isNativeApp ? 'offline' : pokiBuild ? 'poki' : import.meta.env.DEV ? 'mock' : 'offline', api, busy => {
+  sdk = new PokiClient(iosApp ? 'offline' : pokiBuild ? 'poki' : import.meta.env.DEV ? 'mock' : 'offline', api, busy => {
     adBlocked = busy; input.clear(); accumulator = 0; previousTime = performance.now();
     adStatus.hidden = !busy;
     adStatus.textContent = sdk.mode === 'mock' ? 'DEV MOCK · AD FLOW · 1s' : 'AD BREAK';
     refreshDraft(); syncActivity();
   });
   const ready = await sdk.init(); initializing = false;
-  platformStatus.textContent = sdk.mode === 'mock' ? 'DEV MOCK ADS' : sdk.mode === 'offline' ? 'LOCAL BUILD · ADS OFF' : ready ? 'POKI SDK READY' : 'SDK UNAVAILABLE · ADS OFF';
+  platformStatus.textContent = iosApp ? '' : sdk.mode === 'mock' ? 'DEV MOCK ADS' : sdk.mode === 'offline' ? 'LOCAL BUILD · ADS OFF' : ready ? 'POKI SDK READY' : 'SDK UNAVAILABLE · ADS OFF';
   if (!ready) game.notify('SDK 연결 실패 · 광고 없이 플레이할 수 있습니다');
   updateHud(); syncActivity();
 }

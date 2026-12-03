@@ -1,7 +1,9 @@
 import { surface, type Surface } from './background';
+import { isNativeApp } from '../core/nativeShell';
 
 type Ink = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 const CELL = 128;
+const FOUNDRY_ART = import.meta.env?.MODE === 'ios' || isNativeApp;
 function tone(hex: string, amount: number): string {
   const rgb=parseInt(hex.slice(1),16);
   return `rgb(${Math.min(255,Math.round((rgb>>16)*amount))},${Math.min(255,Math.round((rgb>>8&255)*amount))},${Math.min(255,Math.round((rgb&255)*amount))})`;
@@ -35,10 +37,13 @@ function wear(c: Ink): void { box(c,-17,-13,7,1,'#e8dfbd');box(c,15,12,4,2,'#282
 
 /** Authored mechanical illustrations, rasterized once; no vector construction in combat loops. */
 export class WorkshopArt {
-  readonly image: Surface = surface(1024,896);
+  private readonly resolution = FOUNDRY_ART ? 2 : 1;
+  readonly image: Surface = surface(1024 * this.resolution,896 * this.resolution);
   private readonly cards = new Map<string,string>();
   constructor() {
     const c=this.image.getContext('2d') as Ink;
+    const r=this.resolution;
+    c.scale(r,r);
     for(let i=0;i<24;i++) {
       c.save();c.translate(i%8*CELL+64,Math.floor(i/8)*CELL+68);
       if(i===0) this.mech(c);
@@ -55,7 +60,7 @@ export class WorkshopArt {
     // Four pre-tinted silhouettes retain the exact holes/edge shape of each enemy.
     for(let i=0;i<4;i++) {
       const x=(24+i)%8*CELL,y=Math.floor((24+i)/8)*CELL;
-      c.drawImage(this.image,(2+i)*CELL,0,CELL,CELL,x,y,CELL,CELL);
+      c.drawImage(this.image,(2+i)*CELL*r,0,CELL*r,CELL*r,x,y,CELL,CELL);
       c.save();c.beginPath();c.rect(x,y,CELL,CELL);c.clip();c.globalCompositeOperation='source-in';
       box(c,x,y,CELL,CELL,'#ffffff');c.restore();
     }
@@ -83,17 +88,17 @@ export class WorkshopArt {
       const index=47+kind,x=index%8*CELL,y=Math.floor(index/8)*CELL;
       c.save();c.translate(x+64,y+68);this.strategicEnemy(c,kind);wear(c);c.restore();
       const mask=50+kind,mx=mask%8*CELL,my=Math.floor(mask/8)*CELL;
-      c.drawImage(this.image,x,y,CELL,CELL,mx,my,CELL,CELL);
+      c.drawImage(this.image,x*r,y*r,CELL*r,CELL*r,mx,my,CELL,CELL);
       c.save();c.beginPath();c.rect(mx,my,CELL,CELL);c.clip();c.globalCompositeOperation='source-in';box(c,mx,my,CELL,CELL,'#ffffff');c.restore();
     }
     // Boss running gear stays planted; only the separate armored hull reacts to impact.
     const chassisX=4*CELL,chassisY=3*CELL,hullX=5*CELL,hullY=3*CELL;
-    c.drawImage(this.image,5*CELL,0,CELL,CELL,chassisX,chassisY,CELL,CELL);
+    c.drawImage(this.image,5*CELL*r,0,CELL*r,CELL*r,chassisX,chassisY,CELL,CELL);
     c.clearRect(chassisX+32,chassisY+24,64,88);
-    c.drawImage(this.image,5*CELL+32,24,64,88,hullX+32,hullY+24,64,88);
+    c.drawImage(this.image,(5*CELL+32)*r,24*r,64*r,88*r,hullX+32,hullY+24,64,88);
     for (const index of [30,32]) {
       const x=index%8*CELL,y=Math.floor(index/8)*CELL;
-      c.drawImage(this.image,index===30?hullX:0,index===30?hullY:0,CELL,CELL,x,y,CELL,CELL);
+      c.drawImage(this.image,index===30?hullX*r:0,index===30?hullY*r:0,CELL*r,CELL*r,x,y,CELL,CELL);
       c.save();c.beginPath();c.rect(x,y,CELL,CELL);c.clip();c.globalCompositeOperation='source-in';
       box(c,x,y,CELL,CELL,'#ffffff');c.restore();
     }
@@ -102,11 +107,12 @@ export class WorkshopArt {
       c.save();c.translate((43+tier)%8*CELL+64,Math.floor((43+tier)/8)*CELL+68);
       box(c,-4,-46,8,35,'#11252e');box(c,-3,-45,3,32,'#94aaa4');box(c,-5,-47,10,7,'#263e47');box(c,-3,-47,6,2,tier===2?'#f4bf68':tier===1?'#cba051':'#b0b5a5');c.restore();
     }
-    c.drawImage(this.image,4*CELL,4*CELL,CELL,CELL,6*CELL,5*CELL,CELL,CELL);
+    c.drawImage(this.image,4*CELL*r,4*CELL*r,CELL*r,CELL*r,6*CELL,5*CELL,CELL,CELL);
     c.save();c.beginPath();c.rect(6*CELL,5*CELL,CELL,CELL);c.clip();c.globalCompositeOperation='source-in';box(c,6*CELL,5*CELL,CELL,CELL,'#FBBF24');c.restore();
   }
   draw(c: CanvasRenderingContext2D, index: number, x: number, y: number, size = 90): void {
-    c.drawImage(this.image,index%8*CELL,Math.floor(index/8)*CELL,CELL,CELL,x-size/2,y-size*68/128,size,size);
+    const r=this.resolution;
+    c.drawImage(this.image,index%8*CELL*r,Math.floor(index/8)*CELL*r,CELL*r,CELL*r,x-size/2,y-size*68/128,size,size);
   }
   card(id: string): string {
     const cached=this.cards.get(id);if(cached)return cached;
@@ -167,6 +173,22 @@ export class WorkshopArt {
     disc(c,0,-7,28,'#273e44');disc(c,0,-9,22,'#0b242c');disc(c,0,-10,16,'#eab34b');disc(c,-2,-13,9,'#d4f7ce');
     box(c,-7,-35,14,7,'#e6d7a9');box(c,-10,19,20,5,'#17272b');
     for(let i=0;i<4;i++)box(c,-7+i*4,20,2,3,'#71e6c7');
+    if(FOUNDRY_ART){
+      // Machined retaining ring, segmented status lamps and a hot glass power cell.
+      for(let i=0;i<12;i++){
+        c.save();c.translate(0,-9);c.rotate(i*Math.PI/6);
+        shape(c,'M-3-29 H3 L4-25 H-4Z',i%3===0?'#f8d17c':'#6e9ca4','#152b34',.7);
+        c.restore();
+      }
+      disc(c,0,-10,15,'#c87e28','#ffe9a2',1);
+      disc(c,-1,-12,10,'#ffe6a0','#ffd16c',1);
+      disc(c,-3,-15,5,'#ffffed','#fff4bc',.5);
+      for(let side=-1;side<=1;side+=2){
+        box(c,side*35-3,-13,6,20,'#184350');box(c,side*35-1,-11,2,15,'#75fff0');
+        bolt(c,side*30,19);bolt(c,side*30,-26);
+      }
+      pipe(c,'M-27 23 L-20 29 H20 L27 23','#6ccad1',1.2);
+    }
   }
   private turret(c: Ink, kind: number, tier: number, includeBarrels=true): void {
     const trim=tier===2?'#f4bf68':tier===1?'#cba051':'#b0b5a5';
@@ -204,6 +226,16 @@ export class WorkshopArt {
       box(c,-3,-37,6,36,tier===2?'#f0a5b0':'#81d5d0');disc(c,0,11,12,'#374f53');disc(c,0,10,6,trim);
     }
     bolt(c,-15,17);bolt(c,15,17);wear(c);
+    if(FOUNDRY_ART){
+      // Fine machining is rendered into the atlas, including the split barrel bodies.
+      pipe(c,'M-18 12 L-12 19 H12 L19 12','#adc6c9',.8);
+      for(let side=-1;side<=1;side+=2){
+        box(c,side*20-1,-4,2,10,'#223843');box(c,side*20-1,-4,1,8,kind===0?'#f1c76f':'#7be1ed');
+        for(let i=0;i<3;i++)box(c,side*17-2,2+i*3,4,1,'#101e28');
+      }
+      if(kind===3){box(c,-2,-38,1,35,'#e6ffff');box(c,1,-36,1,32,'#50dbec');}
+      if(kind===1){c.strokeStyle='#d6fffa';c.lineWidth=.8;c.beginPath();c.arc(-3,-42,5+tier,Math.PI,Math.PI*1.65);c.stroke();}
+    }
     if(tier===2){box(c,-11,20,22,3,'#f1b352');box(c,-7,20,5,3,'#fff1b7');}
   }
   private strategicEnemy(c: Ink, kind: number): void {

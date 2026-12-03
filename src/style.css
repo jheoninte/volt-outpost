@@ -100,6 +100,31 @@ footer{position:absolute;bottom:max(17px,env(safe-area-inset-bottom));left:26px;
   .card-pick{font-size:13px}.draft-actions button{font-size:13px}
 }
 
+/* Authored control glyphs remain intact when pause state changes. */
+#pause{display:grid;place-items:center}
+#pause svg{width:28px;height:28px;filter:drop-shadow(0 2px 1px #07141a)}
+#pause .resume-triangle,#pause[aria-pressed=true] .pause-bars{display:none}
+#pause[aria-pressed=true] .resume-triangle{display:block}
+/* Work-order stock is visibly different at each rarity, with text labels retained. */
+.perk-card.common{--card-color:#455b63;background:#e1e5df}
+.perk-card.rare{--card-color:#175d77;background:#c7e5ef}
+.perk-card.epic{--card-color:#854612;background:#f4d596}
+.card-rarity{border-bottom:2px solid var(--card-color);padding-bottom:6px}
+.perk-card.common .card-pick{background:#c3cecb}
+.perk-card.rare .card-description{color:#244754}
+.perk-card.epic .card-description{color:#5b4128}
+@media(max-width:650px){
+  .perk-card{padding-left:134px;min-height:172px}
+  .card-art{left:-5px;top:25px;width:142px;height:132px}
+  .perk-card::before{left:134px}
+  .card-rarity{font-size:12px}
+  .card-description{font-size:14px}
+}
+@media(max-width:359px){
+  .perk-card{padding-left:116px}.card-art{width:122px;height:122px}
+  .perk-card::before{left:116px}.card-metric{font-size:22px}
+}
+
 /* A fractured reactor and an oversized field report, in the workshop's materials. */
 .game-ended .mission,.game-ended .telemetry,.game-ended .wave-hud,.game-ended .boosters,.game-ended #build-context,.game-ended #perk-list,.game-ended footer{visibility:hidden}
 #overlay.is-gameover{background:#0a141be6;padding:16px;overflow:auto}
