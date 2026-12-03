@@ -47,3 +47,83 @@ footer{position:absolute;bottom:max(17px,env(safe-area-inset-bottom));left:26px;
 
 /* Keep contextual construction out of the upper mobile combat lane. */
 @media(max-width:650px){#build-context{top:auto;bottom:calc(116px + env(safe-area-inset-bottom));width:min(225px,calc(100vw - 36px))}}
+
+/* Larger instruments and readable work orders on handheld screens. */
+.wave-hud strong{font-size:18px}.wave-hud>span{font-size:13px}
+.core-row{font-size:14px}.health-track{height:14px}.stats span{font-size:12px}.stats strong{font-size:30px}
+.wallet-row strong{font-size:46px}.bot-count,.bot-count strong{font-size:18px}
+.combo-label{font-size:12px;max-width:220px}.combo-track{height:6px;max-width:220px}
+#mute,#pause{min-width:52px;min-height:52px;font-size:25px}
+.perk-badge{min-width:34px;height:34px;font-size:19px}
+.controls,.key,.build-tag{font-size:13px}.controls{flex-wrap:wrap;line-height:1.5}
+.boosters button,.draft-actions button{font-size:14px;min-height:48px}
+#build-context{width:270px}#build-name{font-size:16px}#build-cost{font-size:15px}#build-action{font-size:14px;line-height:1.5}.build-track{height:6px}
+#toast{font-size:16px;line-height:1.5}
+.draft-subtitle{font-size:15px}.draft-panel>.eyebrow,.card-rarity{font-size:12px}
+.perk-card{min-height:370px}.perk-card>strong{font-size:23px}.card-metric{font-size:28px}.card-description{font-size:14px;line-height:1.6}
+.card-pick{font-size:14px}.draft-hint{font-size:13px}
+@media(pointer:coarse){.draft-hint{font-size:0}.draft-hint::after{font-size:14px}}
+.pause-card{width:min(440px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:28px}
+.pause-card>.eyebrow{font-size:13px}.pause-card h2{font-size:36px}.pause-card p{font-size:16px;line-height:1.6}.pause-card button{min-height:56px;font-size:17px}
+@media(max-width:650px){
+  .topbar{left:max(16px,env(safe-area-inset-left));right:max(16px,env(safe-area-inset-right))}
+  #mute,#pause{min-width:50px;min-height:50px;font-size:24px}
+  .mission{top:87px;left:16px;max-width:180px}.wallet-row{gap:10px}.wallet-row strong{font-size:38px}.bot-count,.bot-count strong{font-size:16px}
+  .combo-label{font-size:11px;max-width:166px;gap:6px}.combo-track{max-width:166px}
+  .telemetry{top:93px;right:16px;width:144px}.core-row{font-size:13px}.health-track{height:12px}
+  .wave-hud{top:153px;right:16px;padding:9px 12px;gap:5px}.wave-hud strong{font-size:16px}.wave-hud>span{font-size:12px}
+  #perk-list{top:160px;left:16px;max-width:calc(100vw - 210px);gap:6px}.perk-badge{min-width:30px;height:30px;font-size:18px}
+  #build-context{bottom:calc(178px + env(safe-area-inset-bottom));left:16px;width:min(270px,calc(100vw - 32px));padding:11px 13px}
+  #build-name{font-size:15px}#build-cost{font-size:14px}#build-action{font-size:13px}
+  .boosters{right:16px;bottom:calc(68px + env(safe-area-inset-bottom));max-width:210px}.boosters button{font-size:13px;min-height:48px}
+  footer{left:16px;right:16px}.controls{font-size:12px;gap:6px}#toast{top:229px;font-size:15px}
+  #draft{padding:83px 16px 20px}.draft-panel h2{font-size:28px}.draft-subtitle{font-size:14px;line-height:1.5;margin-bottom:16px}
+  #card-grid{gap:14px}.perk-card{min-height:160px;padding:14px 14px 14px 112px}
+  .card-art{left:-7px;top:23px;width:124px;height:116px}.card-rarity{font-size:11px}
+  .perk-card>strong{font-size:21px;margin-top:6px}.card-metric{font-size:25px}.card-description{font-size:13px;line-height:1.55;margin-top:6px}
+  .perk-card::before{left:113px}.draft-actions button{font-size:13px;min-height:48px}
+}
+@media(max-width:359px){
+  .wallet-row strong{font-size:34px}.bot-count,.bot-count strong{font-size:14px}.telemetry{width:120px}.core-row{font-size:11px}
+  .combo-label{max-width:150px;font-size:10px}.combo-track{max-width:150px}
+  .perk-card{padding-left:96px}.card-art{width:108px}.perk-card>strong{font-size:20px}.card-metric{font-size:23px}
+}
+@media(max-height:500px) and (min-width:651px){
+  .topbar{top:12px}.wave-hud{top:18px}.wave-hud strong{font-size:16px}.wave-hud>span{font-size:12px}
+  .mission{top:82px;max-width:180px}.wallet-row strong{font-size:34px}.bot-count,.bot-count strong{font-size:15px}
+  .telemetry{top:87px;width:157px}.core-row{font-size:12px}.stats{margin-top:10px}.stats span{font-size:11px}.stats strong{font-size:26px}
+  .combo-label{font-size:11px}.controls{font-size:12px}.boosters button{font-size:12px}
+  #build-context{top:172px;width:185px}#build-name{font-size:14px}#build-cost{font-size:13px}#build-action{font-size:12px}
+  #perk-list{bottom:72px}.perk-badge{min-width:29px;height:29px;font-size:17px}
+  #draft{padding-top:72px}.draft-panel h2{font-size:26px}.draft-panel>.eyebrow{font-size:12px}
+  .perk-card{min-height:245px;padding:12px 14px 0}.card-art{height:73px}.card-rarity{font-size:11px}.perk-card>strong{font-size:21px}.card-metric{font-size:24px}.card-description{font-size:13px;line-height:1.5}
+  .card-pick{font-size:13px}.draft-actions button{font-size:13px}
+}
+
+/* A fractured reactor and an oversized field report, in the workshop's materials. */
+.game-ended .mission,.game-ended .telemetry,.game-ended .wave-hud,.game-ended .boosters,.game-ended #build-context,.game-ended #perk-list,.game-ended footer{visibility:hidden}
+#overlay.is-gameover{background:#0a141be6;padding:16px;overflow:auto}
+.is-gameover .pause-card{position:relative;width:min(480px,calc(100vw - 32px));padding:22px 28px 28px;text-align:center;border:1px solid #baa883;border-top:0;background:#e9dfc3;box-shadow:0 9px 0 #09151a,0 22px 60px #0008;animation:report-arrive .38s cubic-bezier(.2,.8,.3,1) both}
+.is-gameover .pause-card::before{content:'';display:block;position:absolute;top:0;left:0;right:0;height:8px;background:repeating-linear-gradient(135deg,#8a5037 0 12px,#e2b36b 12px 24px)}
+#defeat-art{width:min(280px,100%);margin:0 auto -4px}#defeat-art svg{display:block;width:100%;height:auto}
+.is-gameover .pause-card>.eyebrow{color:#9a5038;letter-spacing:.2em;font-size:13px}
+.is-gameover .pause-card h2{font-size:clamp(36px,8vw,44px);font-weight:900;letter-spacing:-1.8px;margin:8px 0 10px;line-height:1.15}
+.is-gameover .pause-card p{margin:0 0 18px;color:#4b5c56;font-size:15px;line-height:1.6;text-wrap:pretty}
+.result-wave{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;background:#263b40;color:#e9dfc3;border-left:4px solid #ce8b54}
+.result-wave>span{font-size:14px}.result-wave>strong{font-family:Impact,'Arial Narrow',Consolas,monospace;font-size:26px;letter-spacing:.06em;color:#f4c781}
+.result-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;margin-top:14px;background:#b6ac90;border:1px solid #b6ac90}
+.result-stats>div{min-width:0;padding:14px 4px;background:#e2d6b8}.result-stats span{display:block;font-size:13px;font-weight:700;color:#566358;margin-bottom:7px}
+.result-stats strong{display:block;font-family:Impact,'Arial Narrow',Consolas,monospace;font-size:clamp(23px,6vw,33px);line-height:1.15;letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:#23373b}
+.is-gameover #resume{margin-top:22px;min-height:58px;text-align:center;background:#a65c39;border-color:#62361f;font-size:19px;box-shadow:inset 0 1px #edb77c;animation:report-action .25s .2s both}
+.is-gameover #resume:hover{background:#bb7146}.is-gameover #haptics{display:none}
+@keyframes report-arrive{from{opacity:0;transform:translateY(22px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes report-action{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media(max-height:500px) and (min-width:651px){
+  .is-gameover .pause-card{width:min(720px,calc(100vw - 40px));display:grid;grid-template-columns:190px minmax(0,1fr);column-gap:24px;padding:22px 26px}
+  #defeat-art{grid-column:1;grid-row:1/7;align-self:center;width:220px;margin-left:-15px}
+  .is-gameover .pause-card>.eyebrow,.is-gameover .pause-card h2,.is-gameover .pause-card p,#run-results,.is-gameover #resume{grid-column:2}
+  .is-gameover .pause-card h2{font-size:34px;margin:5px 0}.is-gameover .pause-card p{font-size:14px;margin-bottom:12px}
+  .result-wave{padding:8px 12px}.result-wave>strong{font-size:23px}.result-stats{margin-top:8px}.result-stats>div{padding:9px 4px}.result-stats strong{font-size:27px}
+  .is-gameover #resume{margin-top:14px;min-height:50px;font-size:17px}
+}
+@media(prefers-reduced-motion:reduce){.is-gameover .pause-card,.is-gameover #resume{animation:none}}

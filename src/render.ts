@@ -8,6 +8,7 @@ import { BackgroundCache, GlowAtlas } from './rendering/background';
 import { CameraSpring } from './core/microJuice';
 import { EdgeIndicators } from './rendering/edgeIndicators';
 import { BattleScars, lightningPoints, drawCraftGround, drawCraftBits, drawCraftBanner, chargeArc } from './rendering/craft';
+import { drawCoreRupture } from './rendering/defeat';
 
 const TRAIL_COLORS = ['#edc979', '#87eaff', '#ffba6b'];
 const NO_DASH: number[] = [];
@@ -29,6 +30,7 @@ const edges = new EdgeIndicators();
 const scars = new BattleScars();
 const lightningX=new Float32Array(7),lightningY=new Float32Array(7);
 let lastRailFlash=0,lastCraftRevision=-1;
+let defeatAge = 0;
 let width = 0, height = 0, scale = 1, dpr = 1, elapsed = 0, coreHp: number = B.core.hp;
 let trauma = 0, shakeClock = 0;
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -73,7 +75,7 @@ function floor(): void {
     const x = half + side * B.expansion.initialHalfWidth;
     ctx.strokeStyle = '#85e5e9'; ctx.globalAlpha = 0.35 + Math.sin(elapsed * 4) * 0.1;
     ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(x, half - halfH); ctx.lineTo(x, half + halfH); ctx.stroke(); ctx.globalAlpha = 1;
-    ctx.fillStyle = '#a6d9ce'; ctx.textAlign = 'center'; ctx.font = `${Math.max(9, 8 / scale)}px Consolas, monospace`;
+    ctx.fillStyle = '#a6d9ce'; ctx.textAlign = 'center'; ctx.font = `${Math.max(13, 12 / scale)}px Consolas, monospace`;
     ctx.fillText(`WAVE ${B.expansion.waves[stage - 1]}`, x - side * 30, half - halfH + 25);
   }
   for (const drill of game.drills) {
@@ -82,7 +84,7 @@ function floor(): void {
     rect(drill.x - 18, drill.y - 16, 36, 32, '#172d26');
     ctx.save(); ctx.translate(drill.x, drill.y); ctx.rotate(reducedMotion || drill.stored >= B.expansion.drillCapacity ? 0 : elapsed * 2);
     rect(-16, -3, 32, 6, '#94d9b8'); rect(-3, -16, 6, 32, '#94d9b8'); ctx.restore();
-    ctx.font = `${Math.max(10, 9 / scale)}px Consolas, monospace`; ctx.fillStyle = '#b6eecb'; ctx.textAlign = 'center';
+    ctx.font = `${Math.max(14, 13 / scale)}px Consolas, monospace`; ctx.fillStyle = '#b6eecb'; ctx.textAlign = 'center';
     if(drill.stored>=B.expansion.drillCapacity){
       ctx.save();ctx.globalAlpha=reducedMotion?1:.65+Math.sin(elapsed*8)*.35;ctx.fillStyle='#ffe297';
       ctx.beginPath();ctx.moveTo(drill.x,drill.y-40);ctx.lineTo(drill.x+8,drill.y-32);ctx.lineTo(drill.x,drill.y-24);ctx.lineTo(drill.x-8,drill.y-32);ctx.closePath();ctx.fill();ctx.restore();
@@ -149,11 +151,13 @@ function foregroundMicro(): void {
   ctx.restore();
 }
 function core(): void {
-  ctx.save();ctx.globalCompositeOperation='lighter';ctx.fillStyle=coreGlow;ctx.fillRect(half-185,half-185,370,370);ctx.restore();
+  if(!game.gameOver){ctx.save();ctx.globalCompositeOperation='lighter';ctx.fillStyle=coreGlow;ctx.fillRect(half-185,half-185,370,370);ctx.restore();}
   if(game.shield>0)ring(half,half,95,'#8af4f1',5);
   contactShadow(half,half+20,51,22);
-  art.draw(ctx,1,half,half,132);
+  ctx.save(); if(game.gameOver)ctx.globalAlpha=.38;
+  art.draw(ctx,1,half,half,132); ctx.restore();
   if(game.coreHp<=game.coreMax*.5)art.draw(ctx,34,half,half,132);
+  if(game.gameOver)return;
   if(game.coreHp/game.coreMax<=B.micro.warningHp)ring(half,half,55,'#ff806966',2);
   ring(half,half-10,23+Math.sin(elapsed*3)*2,'#93e8d12b',3);
   rect(half-39,half-70,78,5,'#0a151b');rect(half-39,half-70,78*coreHp/game.coreMax,5,coreHp<90?'#f08056':'#92d5c1');
@@ -186,12 +190,12 @@ function drawPads(): void {
     if(pad.level>0&&pad.isTurret){if(pad.disabled>0)ctx.globalAlpha=.48;drawTurret(ctx,pad,elapsed,reducedMotion);ctx.globalAlpha=1;}
     else if(pad.kind==='collector'||pad.kind==='repair')art.draw(ctx,pad.kind==='repair'?21:20,0,0,pad.level>0?68:48);
     else if(pad.level===0&&pad.isTurret){ctx.globalAlpha=.28;art.draw(ctx,8+(pad.kind==='gatling'?0:pad.kind==='tesla'?1:pad.kind==='cryo'?2:3)*3,0,0,63);ctx.globalAlpha=1;}
-    else{ctx.fillStyle='#b4c8bb';ctx.font='bold 24px Segoe UI,sans-serif';ctx.textAlign='center';ctx.fillText(pad.kind==='weapon'?'↑':'+',0,7);}
+    else{ctx.fillStyle='#b4c8bb';ctx.font=`bold ${Math.max(28,22/scale)}px Segoe UI,sans-serif`;ctx.textAlign='center';ctx.fillText(pad.kind==='weapon'?'↑':'+',0,9);}
     if(pad.upgradeFx>0){ctx.globalAlpha=pad.upgradeFx/B.fx.upgradeLife;ring(0,0,40+(1-pad.upgradeFx/B.fx.upgradeLife)*65,color,3);ctx.globalAlpha=1;}
     // Quiet distant machinery; expose full purchase details as the engineer approaches.
     ctx.textAlign='center';ctx.font=`bold ${Math.max(10,9/scale)}px Segoe UI,sans-serif`;
     ctx.fillStyle=game.wallet>=pad.cost?'#f0d299':'#91a69e';
-    ctx.font=`bold ${Math.max(9,8/scale)}px Consolas,monospace`;ctx.fillText(pad.level?`Lv.${pad.level}`:`◇ ${pad.cost}`,0,44+8/scale);
+    ctx.font=`bold ${Math.max(14,13/scale)}px Consolas,monospace`;ctx.fillText(pad.level?`Lv.${pad.level}`:`◇ ${pad.cost}`,0,44+14/scale);
     if(pad.paid>0||pad.occupied){
       ctx.strokeStyle='#f3c675';ctx.lineWidth=4;ctx.beginPath();ctx.arc(0,-3,34,-Math.PI/2,-Math.PI/2+Math.PI*2*pad.paid/pad.cost);ctx.stroke();
       for(let i=0;i<6;i++)rect(-24+i*9,30,5,4,i/6<pad.paid/pad.cost?'#f3c675':'#526561');
@@ -336,7 +340,11 @@ function drawGuide(): void {
 }
 function render(paused: boolean, presentationDt = 0): void {
   elapsed = game.elapsed; coreHp = game.coreHp;
-  if(lastCraftRevision!==game.craft.revision){lastCraftRevision=game.craft.revision;lastRailFlash=0;}
+  if(lastCraftRevision!==game.craft.revision){lastCraftRevision=game.craft.revision;lastRailFlash=0;defeatAge=0;}
+  if(game.gameOver){
+    defeatAge=Math.min(1.6,defeatAge+presentationDt);
+    if(!reducedMotion)camera.update(presentationDt,half,half,5);
+  }
   if (!paused) {
     trauma = Math.max(Math.max(0, trauma - presentationDt * 2.6), Math.max(game.craft.trauma,Math.min(1, game.shake / 9)));
     shakeClock += presentationDt;
@@ -400,7 +408,7 @@ function render(paused: boolean, presentationDt = 0): void {
     if(e.hp<e.maxHp){rect(-15,-29,30,3,'#1c2229');rect(-15,-29,30*e.hp/e.maxHp,3,'#e69c63');}
     if(e.slow>0||e.freeze>0)art.draw(ctx,35,0,0,76);
     if(e.shock>0){ctx.globalAlpha=e.shock/B.caliber.teslaSparkSeconds;art.draw(ctx,e.shockGold?46:36,0,0,76);ctx.globalAlpha=1;}
-    if(e.kind==='boss'){ctx.fillStyle='#f9d097';ctx.font='bold 8px Segoe UI,sans-serif';ctx.textAlign='center';ctx.fillText('BOSS',0,-38);}
+    if(e.kind==='boss'){ctx.fillStyle='#f9d097';ctx.font=`bold ${Math.max(10,12/(scale*units))}px Segoe UI,sans-serif`;ctx.textAlign='center';ctx.fillText('BOSS',0,-38);}
     ctx.restore();
   }
   drawTrails();
@@ -442,7 +450,7 @@ function render(paused: boolean, presentationDt = 0): void {
     const pop = reducedMotion ? 1 : 1 + (n.pop - 1) * Math.cos(age * 30) * Math.exp(-age * 12);
     ctx.save(); ctx.translate(n.x, n.y); ctx.scale(pop, pop);
     ctx.globalAlpha = Math.min(1, n.life / .2); ctx.textAlign = 'center';
-    const font = n.damage ? Math.max(10, 9 / scale) : Math.max(12, 10 / scale);
+    const font = n.damage ? Math.max(12, 12 / scale) : Math.max(15, 14 / scale);
     ctx.font = `900 ${font}px Consolas, monospace`;
     ctx.letterSpacing='.35px';
     ctx.strokeStyle = '#060a13'; ctx.lineWidth = 2 / scale; ctx.lineJoin = 'round'; ctx.strokeText(n.text, 0, 0);
@@ -453,20 +461,27 @@ function render(paused: boolean, presentationDt = 0): void {
     ring(player.x, player.y, 70, '#9df5ed33', 9);
   }
   // An edge marker keeps the objective locatable when exploring the outer arena.
+  if(game.gameOver)drawCoreRupture(ctx,half,half,defeatAge,reducedMotion);
   const coreScreenX = (half - camera.x) * scale + width / 2, coreScreenY = (half - camera.y) * scale + height / 2;
   ctx.restore();
   ctx.fillStyle = vignette; ctx.fillRect(0, 0, width, height);
-  if (game.coreDanger > 0) {
+  if (game.coreDanger > 0 && !game.gameOver) {
     ctx.save(); ctx.globalAlpha = game.coreDanger / B.polish.coreDangerSeconds * (reducedMotion ? .3 : .85);
     ctx.fillStyle = dangerVignette; ctx.fillRect(0, 0, width, height); ctx.restore();
   }
   if (coreScreenX < 40 || coreScreenX > width - 40 || coreScreenY < 70 || coreScreenY > height - 60) {
     const x = Math.max(35, Math.min(width - 35, coreScreenX)), y = Math.max(80, Math.min(height - 70, coreScreenY));
-    ctx.fillStyle = '#d5fc73'; ctx.textAlign = 'center'; ctx.font = '10px Consolas, monospace'; ctx.fillText('◆ CORE', x, y);
+    ctx.fillStyle = '#d5fc73'; ctx.textAlign = 'center'; ctx.font = 'bold 14px Consolas, monospace'; ctx.fillText('◆ CORE', x, y);
   }
   edges.draw(game,ctx,camera.x,camera.y,scale,width,height);
   drawRushWarnings(ctx,game,width,height);
   if(!paused)drawCraftBanner(ctx,game,width,height,reducedMotion);
+  if(game.gameOver){
+    ctx.save();
+    ctx.fillStyle='#0b141b';ctx.globalAlpha=Math.min(.48,defeatAge*.42);ctx.fillRect(0,0,width,height);
+    if(!reducedMotion&&defeatAge<.13){ctx.fillStyle='#ffd29c';ctx.globalAlpha=(1-defeatAge/.13)*.32;ctx.fillRect(0,0,width,height);}
+    ctx.restore();
+  }
   if (input.pointerId !== null && !paused) {
     ring(input.originX, input.originY, input.radius, '#e6f5c833', 2);
     const dx = input.pointerX - input.originX, dy = input.pointerY - input.originY, length = Math.hypot(dx, dy);

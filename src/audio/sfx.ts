@@ -160,6 +160,12 @@ export class Sfx {
     this.tone(659.25, 659.25, .23, 'triangle', .18);
     this.tone(783.99, 783.99, .26, 'sine', .22);
   }
+  defeat(): void {
+    this.noiseTap(.34, .25, 580, 1, true);
+    this.tone(110, 28, .65, 'sine', .38, 0, false, true);
+    this.tone(240, 58, .55, 'triangle', .16, .12, false, true);
+    this.tone(440, 90, .38, 'sine', .09, .32, false, true);
+  }
   music(active: boolean, boss: boolean, draft = false): void {
     this.engine.setMuffled(draft);
     this.bgm.setState(active, boss, draft);

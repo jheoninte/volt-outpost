@@ -36,6 +36,13 @@ const resumeButton = document.querySelector<HTMLButtonElement>('#resume')!;
 const overlayTitle = document.querySelector<HTMLElement>('#overlay-title')!;
 const overlayDescription = document.querySelector<HTMLElement>('#overlay-description')!;
 const overlayLabel = document.querySelector<HTMLElement>('#overlay-label')!;
+const defeatArt = document.querySelector<HTMLElement>('#defeat-art')!;
+const runResults = document.querySelector<HTMLElement>('#run-results')!;
+const resultWave = document.querySelector<HTMLElement>('#result-wave')!;
+const resultTime = document.querySelector<HTMLElement>('#result-time')!;
+const resultKills = document.querySelector<HTMLElement>('#result-kills')!;
+const resultScrap = document.querySelector<HTMLElement>('#result-scrap')!;
+let defeatRemaining = -1;
 const stressMode = import.meta.env.DEV && new URLSearchParams(window.location.search).get('qa') === 'juice';
 const qaScene = import.meta.env.DEV ? visualSceneName(window.location.search) : null;
 const animatedQa = import.meta.env.DEV && (qaScene === 'micro' || qaScene === 'warning') && new URLSearchParams(window.location.search).has('qaMotion');
@@ -98,7 +105,7 @@ function syncActivity(): void {
     uiSuspended = suspended; document.body.classList.toggle('ui-paused', suspended);
   }
   const playing = !initializing && !adBlocked && !paused && !game.gameOver && !game.draft.active;
-  sdk?.setPlaying(playing); sfx.setBlocked(adBlocked || focusLost || game.gameOver || initializing || document.hidden);
+  sdk?.setPlaying(playing); sfx.setBlocked(adBlocked || focusLost || (game.gameOver && defeatRemaining <= 0) || initializing || document.hidden);
   haptics.setBlocked(adBlocked || focusLost || paused || game.gameOver || initializing || document.hidden);
   let charge=0;for(const pad of game.pads)if(pad.charging)charge=Math.max(charge,pad.charge);
   sfx.setCombatPaused(paused||adBlocked||game.draft.active||game.gameOver||initializing,charge);
@@ -232,8 +239,11 @@ function setPaused(value: boolean): void {
 }
 pauseButton.addEventListener('click', () => setPaused(!paused));
 resumeButton.addEventListener('click', () => {
-  if (adBlocked || initializing) return;
+  if (adBlocked || initializing || defeatRemaining > 0) return;
   if (game.gameOver) {
+    defeatRemaining = -1;
+    document.body.classList.remove('game-ended'); overlay.classList.remove('is-gameover');
+    defeatArt.hidden = runResults.hidden = true;
     game.reset(); view.resetCamera(); hudTimer = 0;
     shots = pickups = evolutions = waves = deposits = purchases = earnedAtHud = 0;
     overlayTitle.textContent = '잠시 정지'; overlayLabel.textContent = 'SYSTEM STANDBY';
@@ -241,6 +251,26 @@ resumeButton.addEventListener('click', () => {
   }
   setPaused(false); updateHud();
 });
+
+function beginDefeat(): void {
+  defeatRemaining = 1.15;
+  input.clear(); accumulator = 0;
+  document.body.classList.add('game-ended'); overlay.classList.add('is-gameover');
+  defeatArt.hidden = runResults.hidden = false;
+  overlayTitle.textContent = '코어 붕괴'; overlayLabel.textContent = 'OUTPOST LOST';
+  overlayDescription.textContent = '전력을 재정비하고, 다시 방어선을 세워보세요.';
+  for (const enemy of game.enemies.items) if (enemy.active && enemy.kind === 'boss') {
+    overlayDescription.textContent = `보스의 남은 체력 ${Math.ceil(enemy.hp / enemy.maxHp * 100)}%. 다음 출격에서 마무리하세요.`;
+    break;
+  }
+  resultWave.textContent = `WAVE ${String(game.wave.number).padStart(2, '0')}`;
+  resultTime.textContent = `${Math.floor(game.elapsed / 60)}:${String(Math.floor(game.elapsed % 60)).padStart(2, '0')}`;
+  resultKills.textContent = game.kills.toLocaleString(); resultScrap.textContent = Math.floor(game.earned).toLocaleString();
+  resumeButton.textContent = '다시 출격하기 →';
+  sfx.defeat();
+  setPaused(true); overlay.hidden = true;
+  pauseButton.disabled = true;
+}
 window.addEventListener('blur', () => { focusLost = true; if (!game.gameOver) setPaused(true); syncActivity(); });
 window.addEventListener('focus', () => { focusLost = document.hidden; syncActivity(); });
 document.addEventListener('visibilitychange', () => {
@@ -318,17 +348,18 @@ function frame(now: number): void {
       accumulator -= B.fixedDt;
       if (game.draft.active) { accumulator = 0; input.clear(); refreshDraft(); updateHud(); break; }
       if (game.gameOver) {
-        overlayTitle.textContent = '전력 공급 중단'; overlayLabel.textContent = 'CORE OFFLINE';
-        overlayDescription.textContent = `${game.kills}기 격파 · ${Math.floor(game.elapsed)}초 방어 · 스크랩 ${game.earned} 수집`;
-        for (const enemy of game.enemies.items) if (enemy.active && enemy.kind === 'boss') {
-          overlayDescription.textContent += ` · WAVE ${game.wave.number} 보스 HP ${Math.ceil(enemy.hp / enemy.maxHp * 100)}% 남음`;
-          break;
-        }
-        resumeButton.textContent = '다시 출격하기 →'; setPaused(true); updateHud(); void sdk.commercial(); break;
+        beginDefeat(); updateHud(); break;
       }
       if (game.hitStop > 0) { accumulator = 0; break; }
     }
     hudTimer -= delta; if (hudTimer <= 0) { updateHud(); hudTimer = 0.1; }
+  }
+  if (defeatRemaining > 0 && !adBlocked && !focusLost && !document.hidden) {
+    defeatRemaining = Math.max(0, defeatRemaining - delta);
+    if (defeatRemaining === 0) {
+      overlay.hidden = false; pauseButton.disabled = false;
+      resumeButton.focus({ preventScroll: true }); void sdk.commercial();
+    }
   }
   if (!paused && !adBlocked) {
     if(soundRevision!==game.craft.revision){soundRevision=game.craft.revision;weaponSoundCursor=0;}
@@ -351,7 +382,7 @@ function frame(now: number): void {
   syncActivity();
   sfx.music(!adBlocked && !initializing && !game.gameOver, game.wave.isBoss && game.wave.phase === 'combat', game.draft.active || paused);
   debug?.update(delta);
-  view.render(paused, (qaScene && !animatedQa) || adBlocked || initializing ? 0 : delta);
+  view.render(paused, (qaScene && !animatedQa) || adBlocked || initializing || focusLost || document.hidden ? 0 : delta);
   if (import.meta.env.DEV && qaScene && !initializing && canvas.dataset.qaReady !== qaScene) {
     refreshDraft(); canvas.dataset.qaReady = qaScene;
   }
