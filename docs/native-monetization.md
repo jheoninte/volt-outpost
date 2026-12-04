@@ -24,7 +24,7 @@ Info.plist: 등록된 GADApplicationIdentifier, 측정 지연, ATT 목적 문구
 
 기본 빌드는 **Google 공식 테스트 광고 단위**다. 테스트 IAP는 Apple Sandbox/TestFlight 환경에서 처리한다. 테스트 광고를 실서비스 수익으로 계산하지 않는다. `VITE_NATIVE_ADS_LIVE=true`로 빌드해야 등록된 실제 광고 단위를 사용한다. 아래 실기기 검증과 스토어 개인정보 기재를 마치기 전 라이브 광고로 전환하지 않는다.
 
-공식 확인: [Google iOS 시작](https://developers.google.com/admob/ios/quick-start), [UMP 개인정보](https://developers.google.com/admob/ios/privacy), 각 설치 패키지의 타입 정의 및 Swift 소스. 공식 문서는 읽기 전용으로 확인했으며 런타임에 내려받지 않는다. 로컬 폰트/음악/이미지 네트워크 금지는 유지하고, 사용자가 승인한 네이티브 광고/Apple 결제 서비스 통신만 이 경로의 예외다. Firebase는 연결하지 않았다.
+공식 확인: [Google iOS 시작](https://developers.google.com/admob/ios/quick-start), [UMP 개인정보](https://developers.google.com/admob/ios/privacy), 각 설치 패키지의 타입 정의 및 Swift 소스. 공식 문서는 읽기 전용으로 확인했으며 런타임에 내려받지 않는다. 로컬 폰트/음악/이미지 네트워크 금지는 유지하고, 사용자가 승인한 네이티브 광고/Apple 결제 서비스 통신만 이 경로의 예외다. Firebase Analytics는 동의 후에만 켜지도록 연결했다(`GoogleService-Info.plist` 필요, Mac 검증 대기).
 
 ## 검증 범위와 출시 전 남은 일
 

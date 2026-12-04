@@ -43,13 +43,13 @@ npm run ios:open
 
 - 프로젝트 `ios/App/App.xcodeproj`, scheme `App`. 번들 ID `com.interest.voltoutpost`, Team `79978S7426`, App Store 앱 `6842262364`.
 - 먼저 Simulator에서 SPM resolve/build를 확인하고 실제 iPhone에서 실행한다. 필요하면 File → Packages → Resolve Package Versions를 사용한다.
-- 현재 Version/Build는 `1.0 (1)`이다. 같은 번호의 이전 빌드가 App Store Connect에 업로드된 기록이 있으므로 **다음 업로드 전에 Build를 2 이상 미사용 번호로 변경**한다. 단순 로컬 빌드는 기존 번호로 가능하다.
+- 현재 Version/Build는 `1.0 (1)`이다. 같은 번호의 이전 빌드가 App Store Connect에 업로드된 기록이 있으므로 **빌드 1·2는 이미 업로드됐고 빌드 3은 2026-12-04에 TestFlight로 업로드했다(Firebase Analytics·App Privacy 반영). 다음 업로드는 4 이상을 쓴다.** 현재 프로젝트 값은 `1.0 (3)`이다. 단순 로컬 빌드는 기존 번호로 가능하다.
 - 기본 광고는 Google 공식 테스트 단위다. 실제 광고 계정 ID를 포함하더라도 `VITE_NATIVE_ADS_LIVE=true`가 없으면 라이브 광고 단위를 사용하지 않는다. 지금은 테스트 상태로 빌드한다.
 - 광고 제거 구매는 App Store의 현지가격/현재 권한으로 처리한다. Sandbox/TestFlight에서 구매·취소·Ask to Buy·구매 복원·환불을 검증한다. 테스트 포트의 성공 결과가 실제 Apple 거래를 검증한 것은 아니다.
 - UMP 동의 필수/거절/변경, 보상 광고 완료·중단, 전면 광고 실패·복귀, 음소거/백그라운드, 실제 폰 메모리·발열을 확인한다. 최신 범위는 `native-monetization.md`, `commercial-readiness.md` 참조.
 
 ## Git에 넣지 않는 파일
 
-`node_modules`, `dist*`, 네이티브 `public` 복사본·생성 Capacitor 설정, Chromium, QA 캡처·캐시, Pods/DerivedData/Archive/IPA는 재생성한다. 인증서·프로비저닝·개인 키는 업로드하지 않는다. Firebase의 `GoogleService-Info.plist`도 제외했으며 **현재 Firebase 런타임은 미연결이라 빌드에 필요하지 않다**. 추후 Firebase를 연결할 때 콘솔에서 같은 앱 설정을 받는다.
+`node_modules`, `dist*`, 네이티브 `public` 복사본·생성 Capacitor 설정, Chromium, QA 캡처·캐시, Pods/DerivedData/Archive/IPA는 재생성한다. 인증서·프로비저닝·개인 키는 업로드하지 않는다. Firebase의 `GoogleService-Info.plist`도 제외했으며 **Firebase Analytics 플러그인은 연결됐으나 plist가 없으면 아무것도 전송하지 않는다(빌드는 가능).** 이벤트를 받으려면 콘솔에서 받은 파일을 Xcode `App` 타깃에 추가한다. 수집은 동의 후에만 켜진다.
 
 선택적인 브라우저 QA는 `npm run qa:visual:install` 뒤 `npm run qa:ios`로 실행한다. 실제 iOS 인증이나 서명을 대체하지 않는다. 개인정보처리방침/App Privacy는 새 SDK의 실제 수집 항목에 맞춰 검토 후 제출한다.

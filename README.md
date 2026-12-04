@@ -4,7 +4,7 @@ Poki를 목표로 개발하는 Vite + TypeScript + Canvas 기지 방어 타이�
 
 **공개 플레이:** [jheoninte.github.io/volt-outpost](https://jheoninte.github.io/volt-outpost/)
 
-**최신 Mac 인계(2026-12-04):** `codex/ios-app` 브랜치에 타이틀·홈·3구간 캠페인, 19개 언어 전투/폰트, 저장 복구, iOS 광고·광고 제거 구매/복원을 포함했습니다. 광고는 Google 테스트 단위가 기본이며, 새 SDK의 Xcode 컴파일·실기기 광고·Apple Sandbox 구매 검증은 Mac에서 진행합니다. Firebase 분석은 미연결입니다. [최신 Mac 빌드 안내](docs/mac-build-handoff.md), [수익화 구현/검증 범위](docs/native-monetization.md)를 먼저 확인하세요.
+**최신 Mac 인계(2026-12-04):** `codex/ios-app` 브랜치에 타이틀·홈·3구간 캠페인, 19개 언어 전투/폰트, 저장 복구, iOS 광고·광고 제거 구매/복원을 포함했습니다. 광고는 Google 테스트 단위가 기본이며, 새 SDK의 Xcode 컴파일·실기기 광고·Apple Sandbox 구매 검증은 Mac에서 진행합니다. Firebase Analytics 플러그인(`@capacitor-firebase/analytics`)은 코드에 연결됐고, `GoogleService-Info.plist`를 Mac의 Xcode 타깃에 추가하기 전에는 이벤트가 전송되지 않습니다(동의 후에만 수집, 기본 꺼짐). [최신 Mac 빌드 안내](docs/mac-build-handoff.md), [수익화 구현/검증 범위](docs/native-monetization.md)를 먼저 확인하세요.
 
 **앱 아이콘:** 첨부 ZIP의 iOS PNG 16개와 현재 Xcode 아이콘이 바이트 단위로 일치함을 확인했습니다. 1024×1024 원본을 포함하며 Debug/Release 모두 `AppIcon`을 사용합니다. [원본 대조 기록](docs/ios-app-icon-provenance.json)을 패키지 검사에서도 확인합니다.
 

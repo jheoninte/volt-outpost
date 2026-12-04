@@ -26,10 +26,11 @@ assert.equal(config.appId, services.apple.bundleId, 'Native bundle ID must match
 assert.equal(config.webDir, 'dist-ios');
 assert.equal(config.server, undefined, 'Release must package local assets without a server override');
 assert.equal(config.ios?.webContentsDebuggingEnabled ?? false, false);
-assert.deepEqual([...config.packageClassList].sort(), ['AdMobPlugin', 'AppPlugin', 'HapticsPlugin', 'NativePurchasesPlugin', 'StatusBarPlugin']);
+assert.deepEqual([...config.packageClassList].sort(), ['AdMobPlugin', 'AppPlugin', 'FirebaseAnalyticsPlugin', 'HapticsPlugin', 'NativePurchasesPlugin', 'StatusBarPlugin']);
 const info = plist.parse(await read('ios/App/App/Info.plist'));
 assert.equal(info.GADApplicationIdentifier, services.admob.appId);
 assert.equal(info.GADDelayAppMeasurementInit, true);
+assert.equal(info.FIREBASE_ANALYTICS_COLLECTION_ENABLED, false, 'Analytics stays off until consent');
 assert.ok(info.NSUserTrackingUsageDescription);
 const skad = await json('docs/admob-skadnetwork.json');
 assert.deepEqual(info.SKAdNetworkItems.map(item => item.SKAdNetworkIdentifier), skad.identifiers);
@@ -54,7 +55,8 @@ assert.equal(builds.length, 2); assert.ok(builds.every(value => value === builds
 assert.ok(project.includes('PrivacyInfo.xcprivacy in Resources'));
 const privacy = plist.parse(await read('ios/App/App/PrivacyInfo.xcprivacy'));
 assert.equal(privacy.NSPrivacyTracking, false);
-for (const key of ['NSPrivacyTrackingDomains', 'NSPrivacyCollectedDataTypes', 'NSPrivacyAccessedAPITypes']) assert.deepEqual(privacy[key], []);
+for (const key of ['NSPrivacyTrackingDomains', 'NSPrivacyAccessedAPITypes']) assert.deepEqual(privacy[key], []);
+assert.ok(privacy.NSPrivacyCollectedDataTypes.length >= 3, 'Privacy manifest must declare analytics/ads data');
 const capacitorVersion = (await json('node_modules/@capacitor/ios/package.json')).version;
 assert.ok((await read('ios/App/CapApp-SPM/Package.swift')).includes(`exact: "${capacitorVersion}"`), 'SPM and npm Capacitor versions must match');
 const icons = await json('ios/App/App/Assets.xcassets/AppIcon.appiconset/Contents.json');

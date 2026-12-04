@@ -49,7 +49,7 @@ Simulator 또는 연결한 iPhone을 선택하고 실행합니다. iPhone 진동
 4. Xcode의 실행 대상을 `Any iOS Device (arm64)`로 바꾸고 Product → Archive → Distribute App → App Store Connect로 업로드합니다.
 5. TestFlight에서 실기기 설치를 진행합니다. 이후 스토어 스크린샷·지원 URL·개인정보 처리방침 URL·앱 설명·연령 등급·App Privacy 응답을 채우고 심사를 제출합니다.
 
-현재 구성에는 네이티브 AdMob/UMP 및 StoreKit 플러그인이 추가되었습니다. Firebase 분석은 미연결입니다. 이전의 수집·추적 없음 초안을 그대로 제출하지 말고, 새 SDK의 실제 동작과 최종 Archive의 매니페스트에 맞춰 개인정보처리방침·App Privacy 및 필요한 API 사유를 검토해야 합니다. 음악 버퍼는 런타임에 약 130MiB PCM을 사용할 수 있으므로 저사양 기기의 메모리 확인이 남아 있습니다.
+현재 구성에는 네이티브 AdMob/UMP 및 StoreKit 플러그인이 추가되었습니다. Firebase Analytics 플러그인은 연결됐고 동의 후에만 켜지며 `GoogleService-Info.plist` 추가와 실기기 DebugView 확인이 남아 있습니다. 이전의 수집·추적 없음 초안을 그대로 제출하지 말고, 새 SDK의 실제 동작과 최종 Archive의 매니페스트에 맞춰 개인정보처리방침·App Privacy 및 필요한 API 사유를 검토해야 합니다. 음악 버퍼는 런타임에 약 130MiB PCM을 사용할 수 있으므로 저사양 기기의 메모리 확인이 남아 있습니다.
 
 ## 수동 GitHub 빌드
 

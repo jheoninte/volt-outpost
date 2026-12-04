@@ -4,6 +4,8 @@
 <dict>
   <key>GADApplicationIdentifier</key>
   <string>ca-app-pub-6762072012517736~3197999546</string>
+  <key>FIREBASE_ANALYTICS_COLLECTION_ENABLED</key>
+  <false/>
   <key>GADDelayAppMeasurementInit</key>
   <true/>
   <key>NSUserTrackingUsageDescription</key>

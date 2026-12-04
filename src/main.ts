@@ -1,4 +1,5 @@
 import { CombatSound } from './systems/craft';
+import { logEvent } from './analytics/analytics';
 import './style.css';
 import './ios-foundry.css';
 import './typography.css';
@@ -219,7 +220,7 @@ function refreshDraft(): void {
       button.setAttribute('aria-label', `${i + 1}. ${name}. ${description}`);
     }
   }
-  if (open && !draftWasOpen) { input.clear(); accumulator = 0; draftModal.scrollTop = 0; cardButtons[0].focus({ preventScroll: true }); }
+  if (open && !draftWasOpen) { logEvent('wave_clear', { wave: game.wave.number }); input.clear(); accumulator = 0; draftModal.scrollTop = 0; cardButtons[0].focus({ preventScroll: true }); }
   draftWasOpen = open; updateAdButtons(); syncActivity();
 }
 function chooseCard(slot: number): void {
