@@ -19,6 +19,13 @@ export async function enableAnalytics(): Promise<void> {
   try { await native.setEnabled({ enabled: true }); enabled = true; } catch { /* Analytics unavailable. */ }
 }
 
+/** Call when consent is missing or withdrawn. Safe to call repeatedly. */
+export async function disableAnalytics(): Promise<void> {
+  enabled = false;
+  if (!available()) return;
+  try { await native.setEnabled({ enabled: false }); } catch { /* Analytics unavailable. */ }
+}
+
 export function logEvent(name: string, params?: Params): void {
   if (!enabled) return;
   void native.logEvent({ name, params }).catch(() => { /* Never block play. */ });

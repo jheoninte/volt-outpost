@@ -3,7 +3,7 @@ import { AdMob, AdmobConsentStatus, InterstitialAdPluginEvents as I, RewardAdPlu
 import { NativePurchases, PURCHASE_TYPE } from '@capgo/native-purchases';
 import { REMOVE_ADS, type CommercePort } from './commerce';
 import { AdCompletion } from './adCompletion';
-import { enableAnalytics } from '../analytics/analytics';
+import { enableAnalytics, disableAnalytics } from '../analytics/analytics';
 
 // Google sample units are the default for device integration tests. Live units
 // require a separate explicit build after consent and device validation.
@@ -17,7 +17,8 @@ export async function createNativePort(): Promise<CommercePort | null> {
     let info = await AdMob.requestConsentInfo();
     if (info.status === AdmobConsentStatus.REQUIRED && info.isConsentFormAvailable) info = await AdMob.showConsentForm();
     consentReady = info.canRequestAds;
-    if (!consentReady) throw Error('Ads unavailable without consent readiness');
+    // Collection stays off until consent is confirmed and is switched off again if it is withdrawn.
+    if (!consentReady) { await disableAnalytics(); throw Error('Ads unavailable without consent readiness'); }
     void enableAnalytics();
     if (!initialized) { await AdMob.initialize(); initialized = true; }
   }
