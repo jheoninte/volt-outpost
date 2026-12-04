@@ -38,7 +38,7 @@ try {
   await page.goto(base.href);
   await page.waitForFunction(() => document.querySelector('#platform-status').textContent === 'DEV MOCK ADS');
   assert.equal(await page.evaluate(() => window.__audioQA.contexts.length), 0);
-  await page.locator('canvas').click({ position: { x: 600, y: 400 } });
+  await page.locator('#game').click({ position: { x: 600, y: 400 } });
   await page.waitForFunction(() => window.__audioQA.decoded.length === 2 && document.querySelector('canvas').dataset.bgmState === 'playing');
   const decoded = await page.evaluate(() => {
     const q = window.__audioQA;
@@ -142,7 +142,7 @@ try {
   await page.reload();
   await page.waitForFunction(() => document.querySelector('#platform-status').textContent === 'DEV MOCK ADS');
   assert.equal(await page.locator('#mute').getAttribute('aria-pressed'), 'true');
-  await page.locator('canvas').click({ position: { x: 600, y: 400 } });
+  await page.locator('#game').click({ position: { x: 600, y: 400 } });
   assert.equal(await page.evaluate(() => window.__audioQA.gains[0].gain.value), 0);
   results.push('M mute survives rewarded ad, blur/focus and reload without reopening output');
 

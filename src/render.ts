@@ -1,3 +1,5 @@
+import { t, eventText } from './i18n/index';
+import { FONT_INFO, FONT_NUMERIC, FONT_EMPHASIS } from './core/typography';
 import { drawStrategicHull, drawEmpTelegraphs, drawDisabledTurret, drawRushWarnings } from './rendering/strategy';
 import { BALANCE as B, evolutionTier, SCRAP_GRADES } from './config/balance';
 import type { Input } from './core/input';
@@ -78,8 +80,11 @@ function floor(): void {
     const x = half + side * B.expansion.initialHalfWidth;
     ctx.strokeStyle = '#85e5e9'; ctx.globalAlpha = 0.35 + Math.sin(elapsed * 4) * 0.1;
     ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(x, half - halfH); ctx.lineTo(x, half + halfH); ctx.stroke(); ctx.globalAlpha = 1;
-    ctx.fillStyle = '#a6d9ce'; ctx.textAlign = 'center'; ctx.font = `${Math.max(13, 12 / scale)}px Consolas, monospace`;
-    ctx.fillText(`WAVE ${B.expansion.waves[stage - 1]}`, x - side * 30, half - halfH + 25);
+    ctx.fillStyle = '#a6d9ce'; ctx.textAlign = 'center'; ctx.font = `${Math.max(13, 12 / scale)}px ${FONT_NUMERIC}`;
+    // These automatic-expansion labels sit at the far arena edges. In a
+    // portrait camera they clip through the resource/core HUD; the sector
+    // route already communicates progression, so retain labels on wide views.
+    if (width >= height) ctx.fillText(`${t('wave')} ${B.expansion.waves[stage - 1]}`, x - side * 30, half - halfH + 25);
   }
   for (const drill of game.drills) {
     if (drill.stage > game.expansionStage) continue;
@@ -87,12 +92,12 @@ function floor(): void {
     rect(drill.x - 18, drill.y - 16, 36, 32, '#172d26');
     ctx.save(); ctx.translate(drill.x, drill.y); ctx.rotate(reducedMotion || drill.stored >= B.expansion.drillCapacity ? 0 : elapsed * 2);
     rect(-16, -3, 32, 6, '#94d9b8'); rect(-3, -16, 6, 32, '#94d9b8'); ctx.restore();
-    ctx.font = `${Math.max(14, 13 / scale)}px Consolas, monospace`; ctx.fillStyle = '#b6eecb'; ctx.textAlign = 'center';
+    ctx.font = `${Math.max(14, 13 / scale)}px ${FONT_NUMERIC}`; ctx.fillStyle = '#b6eecb'; ctx.textAlign = 'center';
     if(drill.stored>=B.expansion.drillCapacity){
       ctx.save();ctx.globalAlpha=reducedMotion?1:.65+Math.sin(elapsed*8)*.35;ctx.fillStyle='#ffe297';
       ctx.beginPath();ctx.moveTo(drill.x,drill.y-40);ctx.lineTo(drill.x+8,drill.y-32);ctx.lineTo(drill.x,drill.y-24);ctx.lineTo(drill.x-8,drill.y-32);ctx.closePath();ctx.fill();ctx.restore();
     }
-    ctx.fillText(`DRILL ◇ ${Math.floor(drill.stored)}/${B.expansion.drillCapacity}`, drill.x, drill.y - 48 - 20 / scale);
+    ctx.fillText(`${t('drill')} ◇ ${Math.floor(drill.stored)}/${B.expansion.drillCapacity}`, drill.x, drill.y - 48 - 20 / scale);
   }
 }
 function contactShadow(x: number, y: number, rx: number, ry: number): void {
@@ -194,12 +199,12 @@ function drawPads(): void {
     if(pad.level>0&&pad.isTurret){if(pad.disabled>0)ctx.globalAlpha=.48;ctx.save();if(foundry)ctx.scale(1.12,1.12);drawTurret(ctx,pad,elapsed,reducedMotion);ctx.restore();ctx.globalAlpha=1;}
     else if(pad.kind==='collector'||pad.kind==='repair')art.draw(ctx,pad.kind==='repair'?21:20,0,0,pad.level>0?68:48);
     else if(pad.level===0&&pad.isTurret){ctx.globalAlpha=.28;art.draw(ctx,8+(pad.kind==='gatling'?0:pad.kind==='tesla'?1:pad.kind==='cryo'?2:3)*3,0,0,63);ctx.globalAlpha=1;}
-    else{ctx.fillStyle='#b4c8bb';ctx.font=`bold ${Math.max(28,22/scale)}px Segoe UI,sans-serif`;ctx.textAlign='center';ctx.fillText(pad.kind==='weapon'?'↑':'+',0,9);}
+    else{ctx.fillStyle='#b4c8bb';ctx.font=`bold ${Math.max(28,22/scale)}px ${FONT_INFO}`;ctx.textAlign='center';ctx.fillText(pad.kind==='weapon'?'↑':'+',0,9);}
     if(pad.upgradeFx>0){ctx.globalAlpha=pad.upgradeFx/B.fx.upgradeLife;ring(0,0,40+(1-pad.upgradeFx/B.fx.upgradeLife)*65,color,3);ctx.globalAlpha=1;}
     // Quiet distant machinery; expose full purchase details as the engineer approaches.
-    ctx.textAlign='center';ctx.font=`bold ${Math.max(10,9/scale)}px Segoe UI,sans-serif`;
+    ctx.textAlign='center';ctx.font=`bold ${Math.max(10,9/scale)}px ${FONT_INFO}`;
     ctx.fillStyle=game.wallet>=pad.cost?'#f0d299':'#91a69e';
-    ctx.font=`bold ${Math.max(14,13/scale)}px Consolas,monospace`;ctx.fillText(pad.level?`Lv.${pad.level}`:`◇ ${pad.cost}`,0,44+14/scale);
+    ctx.font=`bold ${Math.max(14,13/scale)}px ${FONT_NUMERIC}`;ctx.fillText(pad.level?`${t('level')}${pad.level}`:`◇ ${pad.cost}`,0,44+14/scale);
     if(pad.paid>0||pad.occupied){
       ctx.strokeStyle='#f3c675';ctx.lineWidth=4;ctx.beginPath();ctx.arc(0,-3,34,-Math.PI/2,-Math.PI/2+Math.PI*2*pad.paid/pad.cost);ctx.stroke();
       for(let i=0;i<6;i++)rect(-24+i*9,30,5,4,i/6<pad.paid/pad.cost?'#f3c675':'#526561');
@@ -421,7 +426,7 @@ function render(paused: boolean, presentationDt = 0): void {
     if(e.hp<e.maxHp){rect(-15,-29,30,3,'#1c2229');rect(-15,-29,30*e.hp/e.maxHp,3,'#e69c63');}
     if(e.slow>0||e.freeze>0)art.draw(ctx,35,0,0,76);
     if(e.shock>0){ctx.globalAlpha=e.shock/B.caliber.teslaSparkSeconds;art.draw(ctx,e.shockGold?46:36,0,0,76);ctx.globalAlpha=1;}
-    if(e.kind==='boss'){ctx.fillStyle='#f9d097';ctx.font=`bold ${Math.max(10,12/(scale*units))}px Segoe UI,sans-serif`;ctx.textAlign='center';ctx.fillText('BOSS',0,-38);}
+    if(e.kind==='boss'){ctx.fillStyle='#f9d097';ctx.font=`bold ${Math.max(10,12/(scale*units))}px ${FONT_INFO}`;ctx.textAlign='center';ctx.fillText(t('boss'),0,-38,100);}
     ctx.restore();
   }
   drawTrails();
@@ -464,10 +469,11 @@ function render(paused: boolean, presentationDt = 0): void {
     ctx.save(); ctx.translate(n.x, n.y); ctx.scale(pop, pop);
     ctx.globalAlpha = Math.min(1, n.life / .2); ctx.textAlign = 'center';
     const font = n.damage ? Math.max(12, 12 / scale) : Math.max(15, 14 / scale);
-    ctx.font = `900 ${font}px Consolas, monospace`;
-    ctx.letterSpacing='.35px';
-    ctx.strokeStyle = '#060a13'; ctx.lineWidth = 2 / scale; ctx.lineJoin = 'round'; ctx.strokeText(n.text, 0, 0);
-    ctx.fillStyle = n.color; ctx.fillText(n.text, 0, 0); ctx.restore();
+    ctx.font = `650 ${font}px ${FONT_EMPHASIS}`;
+    ctx.letterSpacing='0px';
+    ctx.textBaseline = 'alphabetic';
+    ctx.strokeStyle = '#060a13'; ctx.lineWidth = 2 / scale; ctx.lineJoin = 'round'; ctx.strokeText(eventText(n.text), 0, 0);
+    ctx.fillStyle = n.color; ctx.fillText(eventText(n.text), 0, 0); ctx.restore();
   }
   if (game.fever > 0) {
     ring(player.x, player.y, B.fever.auraRadius + Math.sin(elapsed * 16) * 7, '#9df5edbb', 3);
@@ -484,7 +490,7 @@ function render(paused: boolean, presentationDt = 0): void {
   }
   if (coreScreenX < 40 || coreScreenX > width - 40 || coreScreenY < 70 || coreScreenY > height - 60) {
     const x = Math.max(35, Math.min(width - 35, coreScreenX)), y = Math.max(80, Math.min(height - 70, coreScreenY));
-    ctx.fillStyle = '#d5fc73'; ctx.textAlign = 'center'; ctx.font = 'bold 14px Consolas, monospace'; ctx.fillText('◆ CORE', x, y);
+    ctx.fillStyle = '#d5fc73'; ctx.textAlign = 'center'; ctx.font = `750 14px ${FONT_INFO}`; ctx.fillText(`◆ ${t('core')}`, x, y,160);
   }
   edges.draw(game,ctx,camera.x,camera.y,scale,width,height);
   drawRushWarnings(ctx,game,width,height);

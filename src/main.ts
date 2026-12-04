@@ -1,6 +1,17 @@
 import { CombatSound } from './systems/craft';
 import './style.css';
 import './ios-foundry.css';
+import './typography.css';
+import './campaign.css';
+import { CAMPAIGN, segmentForWave, campaignWaveHint } from './config/campaign';
+import { readProgress, writeProgress, freshProgress, completeStage, type CampaignProgress } from './systems/campaign';
+import { CampaignShell, shellText } from './ui/campaignShell';
+import { Commerce, type CommercePort } from './commerce/commerce';
+import { CommerceShell } from './ui/commerceShell';
+import { loadTypography, setTypography } from './core/typography';
+import { t, LANGUAGES, getLocale, setLocale, initialLocale, saveLocale, padName, notice, type Locale } from './i18n/index';
+import { translateStaticUi } from './i18n/ui';
+setLocale(initialLocale()); setTypography(getLocale());
 import { BALANCE as B } from './config/balance';
 import { Input } from './core/input';
 import { Haptics } from './core/haptics';
@@ -54,6 +65,21 @@ let defeatRemaining = -1;
 const stressMode = import.meta.env.DEV && new URLSearchParams(window.location.search).get('qa') === 'juice';
 const qaScene = import.meta.env.DEV ? visualSceneName(window.location.search) : null;
 const animatedQa = import.meta.env.DEV && (qaScene === 'micro' || qaScene === 'warning') && new URLSearchParams(window.location.search).has('qaMotion');
+const platformQa = import.meta.env.DEV && new URLSearchParams(window.location.search).get('qa') === 'platform';
+const campaignEnabled = !qaScene && !stressMode && !platformQa;
+document.body.classList.toggle('campaign-mode', campaignEnabled);
+type Screen = 'title' | 'home' | 'playing' | 'segment' | 'victory' | 'defeat';
+let screen: Screen = campaignEnabled ? 'title' : 'playing';
+let campaignQaFrozen = false;
+document.body.dataset.screen = screen;
+let progress: CampaignProgress = freshProgress();
+let storageAvailable = true;
+try { progress = readProgress(localStorage); } catch { storageAvailable = false; }
+let activeStage = progress.selected;
+let shell: CampaignShell;
+let commerce: Commerce | null = null;
+let commerceUi: CommerceShell;
+let deploying = false, resultRewardClaimed = false;
 const game = new Game(qaScene ? visualRandom() : Math.random, !stressMode && !qaScene);
 if (import.meta.env.DEV && qaScene) prepareVisualScene(game, qaScene);
 const stress = stressMode ? new JuiceStress(game) : null;
@@ -65,7 +91,7 @@ const haptics = new Haptics();
 const hapticsButton = document.querySelector<HTMLButtonElement>('#haptics')!;
 function refreshHaptics(): void {
   hapticsButton.hidden = !haptics.supported;
-  hapticsButton.textContent = `진동 ${haptics.enabled ? '켜짐' : '꺼짐'}`;
+  hapticsButton.textContent = `${t('vibration')} ${t(haptics.enabled ? 'on' : 'off')}`;
   hapticsButton.setAttribute('aria-pressed', String(haptics.enabled));
 }
 hapticsButton.addEventListener('click', () => { haptics.toggle(); refreshHaptics(); });
@@ -102,6 +128,7 @@ let weaponSoundCursor=0,soundRevision=game.craft.revision;
 let deposits = 0, purchases = 0, earnedAtHud = 0, walletPulseParity = false;
 let selectedSlot = -1, selectedRevision = -1, selectionTime = 0;
 let uiSuspended = false;
+const CARD_METRICS: Record<string,string> = {storm:'15% · ϟ ×2',shatter:'❄ → ✹',pierce:'➜ +1',haste:'» +20%',range:'◎ +15%',chain:'ϟ +1',crit:'✦ +15%',scrap:'◇ +25%',magnet:'⊕ +40%',speed:'↗ +15%',multi:'⋔ +1',core:'♥ +20% · ✚ 40%'};
 const cardButtons: HTMLButtonElement[] = [];
 for (let slot = 0; slot < 3; slot++) {
   const button = document.createElement('button'); button.className = 'perk-card';
@@ -113,31 +140,38 @@ for (const card of CARDS) {
   const badge = document.createElement('span'); badge.className = `perk-badge ${card.rarity}`;
   badge.hidden = true; perkBadges.push(badge); perkList.append(badge);
 }
+function systemBlocked(): boolean { return initializing || adBlocked || focusLost || nativeSuspended || document.hidden; }
 function syncActivity(): void {
-  const suspended = adBlocked || paused || document.hidden;
+  const suspended = screen !== 'playing' || systemBlocked() || paused;
   if (suspended !== uiSuspended) {
     uiSuspended = suspended; document.body.classList.toggle('ui-paused', suspended);
   }
-  const playing = !initializing && !adBlocked && !paused && !game.gameOver && !game.draft.active;
-  sdk?.setPlaying(playing); sfx.setBlocked(adBlocked || focusLost || (game.gameOver && defeatRemaining <= 0) || initializing || document.hidden);
-  haptics.setBlocked(adBlocked || focusLost || paused || game.gameOver || initializing || document.hidden);
+  const playing = screen === 'playing' && !systemBlocked() && !paused && !game.gameOver && !game.draft.active;
+  sdk?.setPlaying(playing); sfx.setBlocked(screen !== 'playing' || systemBlocked() || (game.gameOver && defeatRemaining <= 0));
+  haptics.setBlocked(screen !== 'playing' || systemBlocked() || paused || game.gameOver);
   let charge=0;for(const pad of game.pads)if(pad.charging)charge=Math.max(charge,pad.charge);
-  sfx.setCombatPaused(paused||adBlocked||game.draft.active||game.gameOver||initializing,charge);
+  sfx.setCombatPaused(screen !== 'playing'||paused||adBlocked||game.draft.active||game.gameOver||initializing,charge);
 }
 function updateAdButtons(): void {
+  if (campaignEnabled) {
+    reroll.disabled = screen !== 'playing' || !game.draft.active || game.draft.rerolls >= 1 || paused || adBlocked || selectedSlot >= 0;
+    reroll.textContent = shellText('↻ 무료 리롤 · 1회', '↻ FREE REROLL · 1');
+    takeAll.hidden = true;
+    return;
+  }
   const available = !!sdk?.ready && sdk.mode !== 'offline' && !adBlocked && !initializing && selectedSlot < 0;
-  const suffix = sdk?.mode === 'mock' ? 'DEV MOCK' : 'Ad';
+  const suffix = (import.meta.env.DEV && sdk?.mode === 'mock') ? 'DEV MOCK' : t('ad');
   reroll.disabled = !available || game.draft.rerolls >= 1;
-  reroll.textContent = `↻ REROLL · ${suffix}`;
-  takeAll.disabled = !available; takeAll.textContent = `✦ ALL 3 · ${suffix}`;
+  reroll.textContent = `↻ ${t('reroll')} · ${suffix}`;
+  takeAll.disabled = !available; takeAll.textContent = `✦ ${t('takeAll')} · ${suffix}`;
   scrapBoostButton.disabled = !available || game.scrapBoost > 0;
   scrapBoostButton.textContent = game.scrapBoost > 0 ? `◇ ×2  ${Math.ceil(game.scrapBoost)}s` : `◇ ×2 / 3:00 · ${suffix}`;
-  shieldButton.disabled = !available; shieldButton.textContent = `✚ 100% + SHIELD · ${suffix}`;
+  shieldButton.disabled = !available; shieldButton.textContent = `✚ 100% + ${t('shield')} · ${suffix}`;
   shieldButton.hidden = game.gameOver || game.shieldUsed || game.coreHp / game.coreMax > B.ads.shieldThreshold;
 }
 function reportAd(result: AdResult): boolean {
   if (result === 'rewarded') return true;
-  game.notify(result === 'cancelled' ? '광고 취소 · 보상이 지급되지 않았습니다' : '광고를 이용할 수 없습니다'); return false;
+  game.notify(result === 'cancelled' ? 'adCancelled' : 'adUnavailable'); return false;
 }
 async function reward(action: 'reroll' | 'all' | 'scrap' | 'shield'): Promise<void> {
   if (!sdk || adBlocked || initializing || paused || game.gameOver || selectedSlot >= 0) return;
@@ -152,34 +186,44 @@ async function reward(action: 'reroll' | 'all' | 'scrap' | 'shield'): Promise<vo
   if (action === 'scrap') game.scrapBoost = B.ads.scrapBoostSeconds;
   if (action === 'shield') game.rewardShield();
   // A successful rewarded break already occupied this natural break; no back-to-back commercial.
-  if (bossDraft && action === 'all') game.notify('✦ ALL 3 · 다음 웨이브 준비');
+  if (bossDraft && action === 'all') game.notify('takeAll');
   input.clear(); accumulator = 0; previousTime = performance.now(); refreshDraft(); updateHud();
 }
-reroll.addEventListener('click', () => { void reward('reroll'); });
+reroll.addEventListener('click', () => {
+  if (campaignEnabled) {
+    if (reroll.disabled) return;
+    game.rerollCards(); input.clear(); refreshDraft();
+  } else void reward('reroll');
+});
 takeAll.addEventListener('click', () => { void reward('all'); });
 scrapBoostButton.addEventListener('click', () => { void reward('scrap'); });
 shieldButton.addEventListener('click', () => { void reward('shield'); });
 function refreshDraft(): void {
-  const open = game.draft.active;
+  if (campaignEnabled && screen === 'playing' && game.draft.active && game.wave.number === CAMPAIGN.segmentEnds[2]) {
+    finishOperation(); return;
+  }
+  const open = game.draft.active && screen === 'playing';
   document.body.classList.toggle('draft-open', open);
   draftModal.hidden = !open; draftModal.inert = paused || adBlocked;
   if (open && game.draft.revision !== draftRevision) {
     draftRevision = game.draft.revision;
-    draftHeading.textContent = `WAVE ${String(game.wave.number).padStart(2, '0')} CLEAR`;
-    takeAll.hidden = !game.wave.isBoss;
+    draftHeading.textContent = `${t('wave')} ${String(game.wave.number).padStart(2, '0')} · ${t('clear')}`;
+    if (campaignEnabled) document.querySelector<HTMLElement>('.draft-subtitle')!.textContent = `${shellText('다음 공세', 'NEXT')}: ${campaignWaveHint(game.wave.number + 1, getLocale() !== 'ko')}`;
+    takeAll.hidden = campaignEnabled || !game.wave.isBoss;
     for (let i = 0; i < 3; i++) {
       const card = CARDS[game.draft.choices[i]], rarity = RARITIES[card.rarity], button = cardButtons[i];
-      button.className = `perk-card ${card.rarity}`;
-      const metric = card.id === 'storm' ? '15% CHAIN ×2' : card.id === 'shatter' ? 'KO → ICE BLAST' : card.metric;
-      button.innerHTML = `<span class="card-rarity">${rarity.name}<small>${i + 1}</small></span><img class="card-art" src="${workshopArt().card(card.id)}" alt="" draggable="false"><strong>${card.name}</strong><span class="card-metric">${metric}</span><span class="card-description">${card.description}</span><span class="card-pick">장착하기 <b>＋</b></span>`;
-      button.setAttribute('aria-label', `${i + 1}. ${card.name}. ${card.description}`);
+      button.className = `perk-card ${card.rarity}${selectedSlot === i ? " selected" : ""}`; button.disabled = selectedSlot >= 0;
+      const metric = CARD_METRICS[card.id];
+      const name = t(`card.${card.id}`), description = t(`desc.${card.id}`);
+      button.innerHTML = `<span class="card-rarity">${t(card.rarity)}<small>${i + 1}</small></span><img class="card-art" src="${workshopArt().card(card.id)}" alt="" draggable="false"><strong>${name}</strong><span class="card-metric">${metric}</span><span class="card-description">${description}</span><span class="card-pick">${t('equip')} <b>＋</b></span>`;
+      button.setAttribute('aria-label', `${i + 1}. ${name}. ${description}`);
     }
   }
-  if (open && !draftWasOpen) { input.clear(); accumulator = 0; cardButtons[0].focus(); }
+  if (open && !draftWasOpen) { input.clear(); accumulator = 0; draftModal.scrollTop = 0; cardButtons[0].focus({ preventScroll: true }); }
   draftWasOpen = open; updateAdButtons(); syncActivity();
 }
 function chooseCard(slot: number): void {
-  if (paused || adBlocked || initializing || !game.draft.active || selectedSlot >= 0) return;
+  if (screen !== 'playing' || paused || systemBlocked() || !game.draft.active || selectedSlot >= 0) return;
   selectedSlot = slot; selectedRevision = game.draft.revision; selectionTime = B.micro.cardExitSeconds;
   haptics.pulse('card');
   draftModal.classList.add('draft-choosing');
@@ -198,32 +242,36 @@ function finishCardChoice(): void {
   if (!game.chooseCard(slot)) return;
   sfx.card();
   input.clear(); accumulator = 0; previousTime = performance.now();
-  refreshDraft(); updateHud(); canvas.focus({ preventScroll: true });
-  if (bossDraft) void sdk.commercial();
+  refreshDraft(); updateHud(); if (!paused) canvas.focus({ preventScroll: true });
+  if (campaignEnabled && (game.wave.number === 4 || game.wave.number === 7)) {
+    saveCheckpoint(); showCampaignResult('segment');
+  } else if (bossDraft && !campaignEnabled) void sdk.commercial();
 }
 window.addEventListener('keydown', event => {
   void sfx.unlock();
+  if (document.querySelector('dialog[open]')) return;
   if (event.code === 'KeyM' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey &&
       !(event.target instanceof HTMLElement && (event.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)))) {
     event.preventDefault(); toggleMute();
   }
-  if (event.code === 'Tab' && game.draft.active && !paused && !adBlocked) {
+  if (screen === 'playing' && event.code === 'Tab' && game.draft.active && !paused && !systemBlocked()) {
     event.preventDefault();
     if (selectedSlot >= 0) return;
     const focusables = cardButtons.concat(reroll.disabled ? [] : [reroll], takeAll.hidden || takeAll.disabled ? [] : [takeAll]);
     const index = focusables.indexOf(document.activeElement as HTMLButtonElement);
     focusables[(index + (event.shiftKey ? focusables.length - 1 : 1) + focusables.length) % focusables.length].focus();
   }
-  if (game.draft.active && !event.repeat && ['Digit1', 'Digit2', 'Digit3', 'Numpad1', 'Numpad2', 'Numpad3'].includes(event.code)) {
+  if (screen === 'playing' && game.draft.active && !event.repeat && ['Digit1', 'Digit2', 'Digit3', 'Numpad1', 'Numpad2', 'Numpad3'].includes(event.code)) {
     event.preventDefault(); chooseCard(Number(event.code.slice(-1)) - 1);
   }
 });
 document.addEventListener('pointerdown', () => { void sfx.unlock(); haptics.unlock(); });
 function refreshMute(): void {
   muteButton.textContent = muted ? '♪×' : '♪';
-  muteButton.setAttribute('aria-label', muted ? '소리 켜기' : '음소거'); muteButton.setAttribute('aria-pressed', String(muted));
+  muteButton.setAttribute('aria-label', t(muted ? 'unmute' : 'mute')); muteButton.setAttribute('aria-pressed', String(muted));
+  shell?.setSound(muted);
 }
-function toggleMute(): void { muted = !muted; sfx.setMuted(muted); refreshMute(); }
+function toggleMute(): void { muted = !muted; sfx.setMuted(muted); commerce?.setMuted(muted); refreshMute(); }
 muteButton.addEventListener('click', toggleMute); refreshMute();
 let paused = false, hudTimer = 0, accumulator = 0, previousTime = 0;
 const input = new Input(canvas, () => setPaused(!paused));
@@ -232,24 +280,25 @@ window.addEventListener('resize', view.resize); view.resize();
 const debug = import.meta.env.DEV ? new BalanceDebug(game, () => !adBlocked && !initializing && selectedSlot < 0, resume => {
   input.clear(); accumulator = 0; previousTime = performance.now();
   if (resume) {
-    overlayTitle.textContent = '잠시 정지'; overlayLabel.textContent = 'SYSTEM STANDBY';
-    overlayDescription.textContent = '준비되면 전투를 계속하세요.'; resumeButton.textContent = '전투 계속하기 →';
+    overlayTitle.textContent = t('paused'); overlayLabel.textContent = t('pause');
+    overlayDescription.textContent = t('pauseDesc'); resumeButton.textContent = `${t('resume')} →`;
     view.resetCamera(); setPaused(false);
   }
   refreshDraft(); updateHud();
 }, () => metrics?.fps ?? 0) : null;
 
 function setPaused(value: boolean): void {
-  if (!value && (adBlocked || focusLost || document.hidden || initializing)) return;
+  if (screen !== 'playing') { input.clear(); return; }
+  if (!value && systemBlocked()) return;
   if (game.gameOver && !value) return;
-  paused = value; input.clear(); accumulator = 0; previousTime = performance.now();
+  paused = value; refreshOverlayText(); input.clear(); accumulator = 0; previousTime = performance.now();
   haptics.setBlocked(value || adBlocked || focusLost || game.gameOver || initializing || document.hidden);
   overlay.hidden = !value;
   pauseButton.setAttribute('aria-pressed', String(value));
-  pauseButton.setAttribute('aria-label', value ? '계속하기' : '일시정지');
+  pauseButton.setAttribute('aria-label', t(value ? 'resume' : 'pause'));
   if (value) resumeButton.focus(); else canvas.focus({ preventScroll: true });
   refreshDraft();
-  if (!value && game.draft.active) cardButtons[0].focus();
+  if (!value && game.draft.active) cardButtons[0].focus({ preventScroll: true });
 }
 pauseButton.addEventListener('click', () => setPaused(!paused));
 resumeButton.addEventListener('click', () => {
@@ -260,33 +309,36 @@ resumeButton.addEventListener('click', () => {
     defeatArt.hidden = runResults.hidden = true;
     game.reset(); view.resetCamera(); hudTimer = 0;
     shots = pickups = evolutions = waves = deposits = purchases = earnedAtHud = 0;
-    overlayTitle.textContent = '잠시 정지'; overlayLabel.textContent = 'SYSTEM STANDBY';
-    overlayDescription.textContent = '준비되면 전투를 계속하세요.'; resumeButton.textContent = '전투 계속하기 →';
+    overlayTitle.textContent = t('paused'); overlayLabel.textContent = t('pause');
+    overlayDescription.textContent = t('pauseDesc'); resumeButton.textContent = `${t('resume')} →`;
   }
   setPaused(false); updateHud();
 });
 
 function beginDefeat(): void {
+  if (campaignEnabled) {
+    input.clear(); accumulator = 0; sfx.defeat(); showCampaignResult('defeat'); return;
+  }
   defeatRemaining = 1.15;
   input.clear(); accumulator = 0;
   document.body.classList.add('game-ended'); overlay.classList.add('is-gameover');
   defeatArt.hidden = runResults.hidden = false;
-  overlayTitle.textContent = '코어 붕괴'; overlayLabel.textContent = 'OUTPOST LOST';
-  overlayDescription.textContent = '전력을 재정비하고, 다시 방어선을 세워보세요.';
+  overlayTitle.textContent = t('lost'); overlayLabel.textContent = t('lost');
+  overlayDescription.textContent = t('lostDesc');
   for (const enemy of game.enemies.items) if (enemy.active && enemy.kind === 'boss') {
-    overlayDescription.textContent = `보스의 남은 체력 ${Math.ceil(enemy.hp / enemy.maxHp * 100)}%. 다음 출격에서 마무리하세요.`;
+    overlayDescription.textContent = t('bossLeft', {n:Math.ceil(enemy.hp / enemy.maxHp * 100)});
     break;
   }
-  resultWave.textContent = `WAVE ${String(game.wave.number).padStart(2, '0')}`;
+  resultWave.textContent = `${t('wave')} ${String(game.wave.number).padStart(2, '0')}`;
   resultTime.textContent = `${Math.floor(game.elapsed / 60)}:${String(Math.floor(game.elapsed % 60)).padStart(2, '0')}`;
   resultKills.textContent = game.kills.toLocaleString(); resultScrap.textContent = Math.floor(game.earned).toLocaleString();
-  resumeButton.textContent = '다시 출격하기 →';
+  resumeButton.textContent = `${t('retry')} →`;
   sfx.defeat();
   setPaused(true); overlay.hidden = true;
   pauseButton.disabled = true;
 }
 window.addEventListener('blur', () => { focusLost = true; if (!game.gameOver) setPaused(true); syncActivity(); });
-window.addEventListener('focus', () => { focusLost = nativeSuspended || document.hidden; syncActivity(); });
+window.addEventListener('focus', () => { focusLost = nativeSuspended || document.hidden; syncActivity(); if (!commerce?.busy) void commerce?.refreshEntitlements(); });
 document.addEventListener('visibilitychange', () => {
   focusLost = nativeSuspended || document.hidden || !document.hasFocus();
   if (document.hidden && !game.gameOver) setPaused(true);
@@ -294,6 +346,13 @@ document.addEventListener('visibilitychange', () => {
 });
 
 function updateHud(): void {
+  if (campaignEnabled) {
+    const stageProgress = document.querySelector<HTMLElement>('#stage-progress');
+    if (stageProgress) {
+      const boost = Math.ceil(game.scrapBoost);
+      stageProgress.textContent = `${shellText('작전','OP')} ${String(activeStage + 1).padStart(2,'0')} · ${shellText('구간','SECTOR')} ${segmentForWave(game.wave.number) + 1} / 3${boost > 0 ? ` · ${shellText('보급','SCRAP')} ×2 ${Math.floor(boost / 60)}:${String(boost % 60).padStart(2,'0')}` : ''}`;
+    }
+  }
   document.body.classList.toggle('has-build', game.builtCount > 0);
   let focusPad = game.builtCount === 0 ? game.pads[0] : undefined;
   let nearest = 95;
@@ -311,9 +370,9 @@ function updateHud(): void {
       workshopArt().draw(buildArtCtx, artIndex, 96, 104, 226);
     }
     const maxed = focusPad.level >= focusPad.limit && !(focusPad.kind === 'core' && game.coreHp < game.coreMax);
-    buildName.textContent = `${focusPad.label} · Lv.${focusPad.level}`;
-    buildCost.textContent = maxed ? 'MAX' : `◇ ${focusPad.paid}/${focusPad.cost}`;
-    buildAction.textContent = maxed ? '최종 단계 완성' : focusPad.lockedUntilExit ? '발판에서 나갔다 다시 들어오세요' : focusPad.depositing ? '스크랩으로 조립 중' : '발판에 멈춰서 조립';
+    buildName.textContent = `${padName(focusPad.label)} · ${t('level')}${focusPad.level}`;
+    buildCost.textContent = maxed ? t('max') : `◇ ${focusPad.paid}/${focusPad.cost}`;
+    buildAction.textContent = t(maxed ? 'fullyUpgraded' : focusPad.lockedUntilExit ? 'reenter' : focusPad.depositing ? 'assembling' : 'standStill');
     buildFill.style.width = `${maxed ? 100 : focusPad.paid / focusPad.cost * 100}%`;
   }
   const percent = Math.max(0, Math.ceil(game.coreHp / game.coreMax * 100));
@@ -330,20 +389,24 @@ function updateHud(): void {
   earnedAtHud = game.earned;
   let drones = 0; for (const drone of game.drones.items) if (drone.active) drones++;
   botsText.textContent = String(drones).padStart(2, '0');
-  waveText.textContent = `WAVE ${String(game.wave.number).padStart(2, '0')}${game.wave.isBoss ? ' / BOSS' : ''}`;
+  waveText.textContent = `${t('wave')} ${String(game.wave.number).padStart(2, '0')}${game.wave.isBoss ? ` / ${t('boss')}` : ''}`;
   let alive = 0; for (const enemy of game.enemies.items) if (enemy.active) alive++;
-  waveDetail.textContent = game.draft.active ? 'SELECT AN UPGRADE' : game.wave.phase === 'loot' ? 'COLLECT SCRAP' : game.wave.phase === 'countdown' ? `NEXT IN ${Math.ceil(game.wave.countdown)}s` : `HOSTILES ${alive + game.wave.count - game.wave.spawned}`;
+  waveDetail.textContent = game.draft.active ? t('selectUpgrade') : game.wave.phase === 'loot' ? t('collect') : game.wave.phase === 'countdown' ? t('nextIn',{n:Math.ceil(game.wave.countdown)}) : t('hostiles',{n:alive + game.wave.count - game.wave.spawned});
+  if (campaignEnabled && !game.draft.active && game.wave.phase === 'combat') {
+    if (game.player.interceptTarget >= 0) waveDetail.textContent = shellText('EMP 저지 사격', 'EMP INTERCEPT');
+    else if (game.wave.nextPacketSeconds >= 4 && alive <= 3) waveDetail.textContent = shellText(`다음 공세 ${Math.ceil(game.wave.nextPacketSeconds)}초`, `NEXT PUSH ${Math.ceil(game.wave.nextPacketSeconds)}s`);
+  }
   if (stressMode) { waveText.textContent = 'DEV · JUICE STRESS'; waveDetail.textContent = '100 HOSTILES / 320+ SHOTS'; }
   for (let i = 0; i < CARDS.length; i++) {
     const count = game.draft.stacks[i], card = CARDS[i], badge = perkBadges[i];
     badge.hidden = count === 0; badge.textContent = `${card.icon}${count > 1 ? ` ${count}` : ''}`;
-    badge.title = `${card.name} ×${count}: ${card.description}`; badge.setAttribute('aria-label', badge.title);
+    badge.title = `${t(`card.${card.id}`)} ×${count}: ${t(`desc.${card.id}`)}`; badge.setAttribute('aria-label', badge.title);
   }
-  comboText.textContent = game.fever > 0 ? `ϟ FEVER ${game.fever.toFixed(1)}s` : `${game.combo} / ${B.fever.comboCount}`;
+  comboText.textContent = game.fever > 0 ? `ϟ ${t('fever')} ${game.fever.toFixed(1)}` : `${game.combo} / ${B.fever.comboCount}`;
   comboFill.style.width = `${game.fever > 0 ? game.fever / B.fever.duration * 100 : game.combo / B.fever.comboCount * 100}%`;
   document.body.classList.toggle('fever', game.fever > 0);
-  toast.textContent = game.banner; toast.hidden = game.bannerTime <= 0 || paused;
-  objective.textContent = game.builtCount === 0 ? '점선 발판에서 멈추면 자동 건설' : '스크랩을 모아 포탑을 진화시키고 드론을 고용하세요.';
+  toast.textContent = notice(game.banner); toast.hidden = game.bannerTime <= 0 || paused;
+  objective.textContent = t(game.builtCount === 0 ? 'objective' : 'objective2');
   updateAdButtons();
 }
 
@@ -351,11 +414,11 @@ function frame(now: number): void {
   const frameStarted = metrics ? performance.now() : 0;
   const actualDelta = Math.max(0, (now - previousTime) / 1000);
   const delta = Math.min(B.maxFrameDt, actualDelta); previousTime = now;
-  if (selectedSlot >= 0 && !initializing && !adBlocked && !paused && !document.hidden) {
+  if (screen === 'playing' && !campaignQaFrozen && selectedSlot >= 0 && !systemBlocked() && !paused) {
     selectionTime -= delta;
     if (selectionTime <= 1e-9) finishCardChoice();
   }
-  if (!initializing && !adBlocked && !paused && !game.draft.active && (!qaScene || animatedQa)) {
+  if (screen === 'playing' && !campaignQaFrozen && !systemBlocked() && !paused && !game.draft.active && (!qaScene || animatedQa)) {
     const stopped = game.hitStop > 0;
     game.hitStop = Math.max(0, game.hitStop - delta);
     const timeScale = game.evolutionSlow > 0 ? B.evolution.timeScale : 1;
@@ -381,7 +444,7 @@ function frame(now: number): void {
       resumeButton.focus({ preventScroll: true }); void sdk.commercial();
     }
   }
-  if (!paused && !adBlocked) {
+  if (screen === 'playing' && !paused && !adBlocked) {
     if(soundRevision!==game.craft.revision){soundRevision=game.craft.revision;weaponSoundCursor=0;}
     const last=game.craft.soundSerial;
     // Process boss destruction before routine effects can occupy the mixer's voices.
@@ -400,9 +463,9 @@ function frame(now: number): void {
     if (game.purchases !== purchases) { sfx.buildComplete(); haptics.pulse('build'); purchases = game.purchases; }
   }
   syncActivity();
-  sfx.music(!adBlocked && !initializing && !game.gameOver, game.wave.isBoss && game.wave.phase === 'combat', game.draft.active || paused);
+  sfx.music(screen === 'playing' && !systemBlocked() && !game.gameOver, game.wave.isBoss && game.wave.phase === 'combat', game.draft.active || paused);
   debug?.update(delta);
-  view.render(paused, (qaScene && !animatedQa) || adBlocked || initializing || focusLost || document.hidden ? 0 : delta);
+  if (screen === 'playing' || screen === 'segment' || screen === 'victory' || screen === 'defeat') view.render(paused || screen !== 'playing', campaignQaFrozen || screen !== 'playing' || (qaScene && !animatedQa) || adBlocked || initializing || focusLost || document.hidden ? 0 : delta);
   if (import.meta.env.DEV && qaScene && !initializing && canvas.dataset.qaReady !== qaScene) {
     refreshDraft(); canvas.dataset.qaReady = qaScene;
   }
@@ -421,6 +484,10 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
 }
 async function boot(): Promise<void> {
+  shell.boot(15, shellText('현장 장비 준비 중', 'Preparing field equipment'));
+  await Promise.allSettled(Array.from(document.querySelectorAll<HTMLImageElement>('#title-screen img'), image => image.decode()));
+  shell.boot(45, shellText('기지 시스템 연결 중', 'Connecting base systems'));
+  await loadTypography();
   await initializeNativeShell(active => {
     nativeSuspended = !active;
     focusLost = !active || document.hidden;
@@ -433,12 +500,230 @@ async function boot(): Promise<void> {
   sdk = new PokiClient(iosApp ? 'offline' : pokiBuild ? 'poki' : import.meta.env.DEV ? 'mock' : 'offline', api, busy => {
     adBlocked = busy; input.clear(); accumulator = 0; previousTime = performance.now();
     adStatus.hidden = !busy;
-    adStatus.textContent = sdk.mode === 'mock' ? 'DEV MOCK · AD FLOW · 1s' : 'AD BREAK';
+    adStatus.textContent = (import.meta.env.DEV && sdk.mode === 'mock') ? 'DEV MOCK · AD FLOW · 1s' : t('adBreak');
     refreshDraft(); syncActivity();
   });
   const ready = await sdk.init(); initializing = false;
-  platformStatus.textContent = iosApp ? '' : sdk.mode === 'mock' ? 'DEV MOCK ADS' : sdk.mode === 'offline' ? 'LOCAL BUILD · ADS OFF' : ready ? 'POKI SDK READY' : 'SDK UNAVAILABLE · ADS OFF';
-  if (!ready) game.notify('SDK 연결 실패 · 광고 없이 플레이할 수 있습니다');
+  shell.boot(100, shellText('출격 준비 완료', 'Ready to deploy'));
+  platformStatus.textContent = iosApp ? '' : (import.meta.env.DEV && sdk.mode === 'mock') ? 'DEV MOCK ADS' : sdk.mode === 'offline' ? t('offline') : ready ? t('sdkReady') : t('sdkUnavailable');
+  if (!ready) game.notify('sdkUnavailable');
   updateHud(); syncActivity();
+  if (campaignEnabled) {
+    // Briefly retain the completed loading state; no extra title-screen tap.
+    await new Promise(resolve => setTimeout(resolve, 450));
+    showHome();
+    if (iosApp && isNativeApp) {
+      // Native SDKs are lazy and never requested by the web/Poki edition.
+      void import('./commerce/nativePort').then(async ({ createNativePort }) => {
+        await connectCommerce(await createNativePort());
+      }).catch(() => { /* Offline/native setup failures never block a free operation. */ });
+    }
+  }
 }
+function refreshOverlayText(): void {
+  overlayTitle.textContent = t(game.gameOver ? 'lost' : 'paused');
+  overlayLabel.textContent = t(game.gameOver ? 'lost' : 'pause');
+  overlayDescription.textContent = t(game.gameOver ? 'lostDesc' : 'pauseDesc');
+  if (game.gameOver) for (const enemy of game.enemies.items) if (enemy.active && enemy.kind === 'boss') {
+    overlayDescription.textContent = t('bossLeft',{n:Math.ceil(enemy.hp/enemy.maxHp*100)}); break;
+  }
+  resumeButton.textContent = `${t(game.gameOver ? 'retry' : 'resume')} →`;
+  resultWave.textContent = `${t('wave')} ${String(game.wave.number).padStart(2,'0')}`;
+}
+function refreshLocalizedUi(): void {
+  translateStaticUi(); refreshOverlayText(); refreshMute(); refreshHaptics();
+  pauseButton.setAttribute('aria-label',t(paused ? 'resume' : 'pause'));
+  const languageButton = document.querySelector<HTMLButtonElement>('#language')!;
+  languageButton.setAttribute('aria-label',t('language'));
+  document.querySelector('#language-code')!.textContent = getLocale().startsWith('zh') ? (getLocale()==='zh-Hans'?'简':'繁') : getLocale().toUpperCase();
+  document.querySelectorAll<HTMLButtonElement>('#language-options button').forEach(button => { button.setAttribute('aria-pressed',String(button.dataset.locale===getLocale())); });
+  draftRevision = -1; refreshDraft(); updateHud();
+  adStatus.textContent = (import.meta.env.DEV && sdk?.mode === 'mock') ? 'DEV MOCK · AD FLOW · 1s' : t('adBreak');
+  if (!iosApp) platformStatus.textContent = !sdk ? t('connecting') : (import.meta.env.DEV && sdk.mode === 'mock') ? 'DEV MOCK ADS' : t(sdk.mode === 'offline' ? 'offline' : sdk.ready ? 'sdkReady' : 'sdkUnavailable');
+  document.querySelector('#pause-home')!.textContent = shellText('홈으로 · 구간 시작부터 재개', 'Home · Restart this sector on return');
+  if (screen === 'home') shell.showHome(progress, storageAvailable);
+  refreshCommerce();
+}
+function setupLanguageMenu(): void {
+  const dialog = document.querySelector<HTMLDialogElement>('#language-dialog')!;
+  const trigger = document.querySelector<HTMLButtonElement>('#language')!;
+  const settingsTrigger = document.querySelector<HTMLButtonElement>('#language-settings')!;
+  const list = document.querySelector<HTMLElement>('#language-options')!;
+  let wasPaused = false, interrupted = false, opener = trigger;
+  for (const [locale, name] of LANGUAGES) {
+    const button = document.createElement('button'); button.type = 'button';
+    button.lang = locale; button.dataset.locale = locale; button.textContent = name;
+    button.addEventListener('click', () => {
+      setLocale(locale); saveLocale(locale); setTypography(locale); refreshLocalizedUi();
+      void loadTypography();
+    });
+    list.append(button);
+  }
+  function open(button: HTMLButtonElement): void {
+    if (adBlocked || initializing || defeatRemaining > 0 || dialog.open) return;
+    opener = button;
+    wasPaused = paused; interrupted = false; setPaused(true); dialog.showModal();
+    list.querySelector<HTMLButtonElement>(`[data-locale="${getLocale()}"]`)!.focus({preventScroll:true});
+  }
+  trigger.addEventListener('click',() => open(trigger));
+  settingsTrigger.addEventListener('click',() => open(settingsTrigger));
+  function close(): void {
+    if (!dialog.open) return;
+    dialog.close();
+    if (screen === 'home') {
+      document.querySelector<HTMLButtonElement>('#home-settings')!.focus({ preventScroll: true });
+      return;
+    }
+    if (!wasPaused && !interrupted && !focusLost && !document.hidden && !game.gameOver) setPaused(false);
+    else (paused ? settingsTrigger : opener).focus({preventScroll:true});
+  }
+  document.querySelector('#language-close')!.addEventListener('click',close);
+  dialog.addEventListener('cancel',event => { event.preventDefault(); close(); });
+  window.addEventListener('blur',() => { if (dialog.open) interrupted = true; });
+  document.addEventListener('visibilitychange',() => { if (dialog.open && document.hidden) interrupted = true; });
+}
+function persistProgress(): void {
+  try { storageAvailable = writeProgress(localStorage, progress); } catch { storageAvailable = false; }
+}
+function changeScreen(next: Screen): void {
+  screen = next; document.body.dataset.screen = next;
+  input.clear(); accumulator = 0; previousTime = performance.now();
+  canvas.inert = next !== 'playing';
+  overlay.hidden = true; draftModal.hidden = true;
+  document.body.classList.remove('draft-open', 'game-ended');
+  if (next === 'playing' && systemBlocked()) setPaused(true);
+  else syncActivity();
+}
+function showHome(): void {
+  paused = false; selectedSlot = -1; defeatRemaining = -1;
+  draftModal.classList.remove('draft-choosing');
+  changeScreen('home');
+  shell.showHome(progress, storageAvailable);
+  document.querySelector<HTMLButtonElement>('#home-start')!.focus({ preventScroll: true });
+}
+function saveCheckpoint(): void {
+  progress.checkpoint = { stage: activeStage, state: game.checkpoint() };
+  persistProgress();
+}
+function resetPresentation(): void {
+  paused = false; selectedSlot = -1; selectedRevision = -1; selectionTime = 0; defeatRemaining = -1;
+  shots = pickups = evolutions = waves = deposits = purchases = earnedAtHud = 0;
+  soundRevision = game.craft.revision; weaponSoundCursor = 0;
+  draftRevision = -1; draftWasOpen = false;
+  pauseButton.disabled = false;
+  overlay.classList.remove('is-gameover'); draftModal.classList.remove('draft-choosing');
+  view.resetCamera(); hudTimer = 0;
+}
+function startOperation(): void { void deployOperation(); }
+async function deployOperation(): Promise<void> {
+  if (initializing || adBlocked || deploying) return;
+  const cp = progress.checkpoint;
+  if (cp && cp.stage !== progress.selected && !window.confirm(shellText('다른 작전을 시작하면 저장된 작전의 기지가 초기화됩니다. 시작할까요?', 'Starting another operation replaces your saved base. Continue?'))) return;
+  deploying = true;
+  try {
+    if (progress.pendingCommercial && (!cp || cp.stage !== progress.selected)) {
+      // Persist consumption before presenting. Home/reload cannot create a
+      // duplicate break, and a no-fill never holds progression hostage.
+      if (commerce?.supported && systemBlocked()) return;
+      progress.pendingCommercial = false; persistProgress();
+      if (commerce?.supported) await commerce.commercial();
+    }
+  activeStage = progress.selected; game.campaignStage = activeStage;
+  if (cp && cp.stage === activeStage) game.restoreCheckpoint(cp.state);
+  else {
+    game.reset(); game.wave.powerMultiplier = 1 + activeStage * B.campaign.stagePowerStep;
+    if (progress.nextScrapBoost) { game.scrapBoost = B.ads.scrapBoostSeconds; progress.nextScrapBoost = false; }
+    saveCheckpoint();
+  }
+  resetPresentation(); shell.hide(); changeScreen('playing');
+  refreshDraft(); updateHud(); if (!paused) canvas.focus({ preventScroll: true });
+  } finally { deploying = false; }
+}
+function retrySector(): void {
+  if (progress.checkpoint?.stage !== activeStage) return;
+  game.restoreCheckpoint(progress.checkpoint.state); resetPresentation();
+  shell.hide(); changeScreen('playing'); refreshDraft(); updateHud(); if (!paused) canvas.focus({ preventScroll: true });
+}
+function finishOperation(): void {
+  // Changing screen before drawing the result makes repeated frame/UI refreshes idempotent.
+  if (screen !== 'playing') return;
+  game.draft.active = false;
+  completeStage(progress, activeStage, game.coreHp / game.coreMax * 100);
+  persistProgress(); showCampaignResult('victory');
+}
+function showCampaignResult(kind: 'segment' | 'victory' | 'defeat'): void {
+  changeScreen(kind); paused = false;
+  resultRewardClaimed = false;
+  const nextStage = activeStage + 1;
+  const threatNames = { normal: '일반 적', runner: '러너', shielded: '방패병', tank: '중장갑', disruptor: 'EMP', splitter: '분열체', boss: '보스' };
+  let bossRemaining: number | undefined;
+  if (kind === 'defeat') for (const enemy of game.enemies.items) if (enemy.active && enemy.kind === 'boss') { bossRemaining = Math.ceil(enemy.hp / enemy.maxHp * 100 - 1e-9); break; }
+  shell.showResult({ kind, segment: segmentForWave(game.wave.number), stage: activeStage,
+    lastThreat: game.lastCoreThreat ? shellText(threatNames[game.lastCoreThreat], game.lastCoreThreat.toUpperCase()) : undefined, bossRemaining,
+    health: game.coreHp / game.coreMax * 100, time: game.elapsed, kills: game.kills, saved: storageAvailable,
+    primary: kind === 'segment' ? shellText('다음 구간으로 →', 'NEXT SECTOR →') : kind === 'defeat' ? shellText('구간 재도전 →', 'RETRY SECTOR →') : nextStage < CAMPAIGN.stages.length ? shellText('다음 스테이지 →', 'NEXT OPERATION →') : shellText('홈으로 돌아가기 →', 'RETURN HOME →'),
+    action: () => {
+      if (screen !== kind) return;
+      if (kind === 'defeat') retrySector();
+      else if (kind === 'victory') {
+        if (nextStage >= CAMPAIGN.stages.length) { showHome(); return; }
+        progress.selected = nextStage; persistProgress(); startOperation();
+      } else {
+        shell.hide(); changeScreen('playing'); refreshDraft(); updateHud(); if (!paused) canvas.focus({ preventScroll: true });
+      }
+    },
+  });
+  refreshCommerce();
+  syncActivity();
+}
+function refreshCommerce(): void {
+  commerceUi?.refresh();
+  const button = document.querySelector<HTMLButtonElement>('#campaign-reward');
+  if (!button) return;
+  button.hidden = !commerce?.supported || !commerce.adsReady || (screen !== 'segment' && screen !== 'victory');
+  button.disabled = !!commerce?.busy || resultRewardClaimed || (screen === 'victory' && progress.nextScrapBoost);
+  button.textContent = resultRewardClaimed || (screen === 'victory' && progress.nextScrapBoost) ? shellText('보급 확보 · 스크랩 ×2 / 3분', 'BONUS SECURED · SCRAP ×2 / 3 MIN') : screen === 'victory' ? shellText('보상 광고 · 다음 작전 스크랩 ×2 / 3분', 'WATCH AD · NEXT OPERATION SCRAP ×2 / 3 MIN') : shellText('보상 광고 · 다음 구간 스크랩 ×2 / 3분', 'WATCH AD · NEXT SECTOR SCRAP ×2 / 3 MIN');
+  document.querySelector<HTMLButtonElement>('#home-start')!.disabled = !!commerce?.busy;
+  document.querySelector<HTMLButtonElement>('#campaign-continue')!.disabled = !!commerce?.busy;
+  document.querySelector<HTMLButtonElement>('#campaign-home')!.disabled = !!commerce?.busy;
+}
+async function connectCommerce(port: CommercePort | null): Promise<void> {
+  commerce = new Commerce(port, refreshCommerce, busy => {
+    adBlocked = busy; input.clear(); accumulator = 0; previousTime = performance.now();
+    refreshDraft(); syncActivity();
+  }, () => !focusLost && !nativeSuspended && !document.hidden);
+  commerce.setMuted(muted); refreshCommerce(); await commerce.initialize();
+}
+async function campaignReward(): Promise<void> {
+  if (!commerce || resultRewardClaimed || (screen !== 'segment' && screen !== 'victory') || (screen === 'victory' && progress.nextScrapBoost)) return;
+  const resultScreen = screen;
+  if (!await commerce.reward()) return;
+  if (screen !== resultScreen) return;
+  resultRewardClaimed = true;
+  if (screen === 'victory') progress.nextScrapBoost = true;
+  else if (progress.checkpoint) {
+    game.scrapBoost = B.ads.scrapBoostSeconds;
+    progress.checkpoint.state.values.scrapBoost = game.scrapBoost;
+  }
+  persistProgress(); refreshCommerce();
+}
+shell = new CampaignShell({ start: startOperation, home: showHome, mute: toggleMute,
+  language: () => document.querySelector<HTMLButtonElement>('#language')!.click(),
+  select: stage => { progress.selected = stage; persistProgress(); shell.showHome(progress, storageAvailable); },
+});
+shell.setSound(muted);
+commerceUi = new CommerceShell(() => commerce, () => { void campaignReward(); });
+refreshCommerce();
+if (!campaignEnabled) shell.hide();
+else {
+  canvas.inert = true;
+  document.querySelector<HTMLElement>('#stage-progress')!.hidden = false;
+  document.querySelectorAll<HTMLElement>('.draft-actions').forEach(node => { node.hidden = false; });
+}
+document.querySelector('#pause-home')!.addEventListener('click', () => { if (campaignEnabled && screen === 'playing' && !adBlocked) showHome(); });
+if (import.meta.env.DEV) {
+  // Development-only transition probes; this branch is removed from release bundles.
+  Object.assign(window, { __campaignQa: { game, progress, state: () => screen, refresh: () => { refreshDraft(); updateHud(); }, defeat: beginDefeat, commerce: connectCommerce, freeze: (value: boolean) => { campaignQaFrozen = value; input.clear(); accumulator = 0; } } });
+}
+setupLanguageMenu(); refreshLocalizedUi();
 updateHud(); previousTime = performance.now(); requestAnimationFrame(frame); void boot();

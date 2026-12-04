@@ -1,0 +1,11 @@
+import fs from 'node:fs/promises';
+import ts from 'typescript';
+import { pathToFileURL } from 'node:url';
+import path from 'node:path';
+await fs.mkdir('.qa/font-sources',{recursive:true});
+const source = await fs.readFile('src/i18n/catalog.ts','utf8');
+const file = path.resolve('.qa/font-sources/catalog.mjs');
+await fs.writeFile(file,ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText);
+const {CATALOG,LANGUAGES} = await import(pathToFileURL(file).href+'?'+Date.now());
+await fs.writeFile('.qa/font-sources/catalog.json',JSON.stringify({CATALOG,LANGUAGES}));
+console.log(`Exported ${LANGUAGES.length} locale corpora`);

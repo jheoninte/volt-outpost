@@ -20,7 +20,8 @@
       "baseCurrency": "USD",
       "basePrice": "2.99",
       "fulfillment": "Remove automatic interstitials; keep optional rewarded ads.",
-      "runtimeImplemented": false
+      "runtimeImplemented": true,
+      "nativeValidation": "pending StoreKit sandbox on iPhone"
     },
     {
       "productId": "com.interest.voltoutpost.starter_pack",
@@ -58,6 +59,8 @@
     "interstitialName": "ios_interstitial",
     "storeListingLinked": false,
     "firebaseLinkStatus": "pending-cross-account-permissions",
-    "runtimeImplemented": false
+    "runtimeImplemented": true,
+    "nativeValidation": "pending Xcode build, UMP and physical-device test ads",
+    "buildDefault": "Google sample ad units; live requires VITE_NATIVE_ADS_LIVE=true"
   }
 }

@@ -1,0 +1,90 @@
+{
+  "checkedOn": "2026-12-04",
+  "sourceArchive": "未来派六連装タレットの輝き (1).zip",
+  "sourceSha256": "a4dc8f0cc123a435152f71c17ee274f407872e48ebd742b3610de355e2483f84",
+  "assetCatalog": "ios/App/App/Assets.xcassets/AppIcon.appiconset",
+  "xcodeAppIconName": "AppIcon",
+  "allIosImagesMatchSourceBytes": true,
+  "images": [
+    {
+      "filename": "icon-ios-20x20@2x.png",
+      "sha256": "607f83bd70e31fabcc1a08cc758bc77b5c4ef562a1d3bdf73f04790f3bb696ff",
+      "bytes": 4376
+    },
+    {
+      "filename": "icon-ios-20x20@3x.png",
+      "sha256": "0ee5253fcf376311704471bccafbf87a86ad9baa6df32f025fce4674e85b88b1",
+      "bytes": 9306
+    },
+    {
+      "filename": "icon-ios-29x29@2x.png",
+      "sha256": "8ac4dff13dbcb44ac91142d58c0f757418b201aa1ceaff4a7e1474ce540cf4df",
+      "bytes": 8755
+    },
+    {
+      "filename": "icon-ios-29x29@3x.png",
+      "sha256": "edc924091fe77ecc7efa7dbe2a37cfd7a0e9170ccfb9d55f460db6e50406567e",
+      "bytes": 18580
+    },
+    {
+      "filename": "icon-ios-38x38@2x.png",
+      "sha256": "b6fc3724f36c8b5141bc1197b895b58f694b6dc720c476c1c470bb1313d9fd72",
+      "bytes": 14473
+    },
+    {
+      "filename": "icon-ios-38x38@3x.png",
+      "sha256": "1035fb0ef442c780023a60a1ad2d3b39cef52e157d0dc682cfb7874dbc951f9b",
+      "bytes": 30572
+    },
+    {
+      "filename": "icon-ios-40x40@2x.png",
+      "sha256": "17cd20411f96d669f030ca0ed63b2278b684d7a90d82d27838efefdcc2f023d7",
+      "bytes": 15923
+    },
+    {
+      "filename": "icon-ios-40x40@3x.png",
+      "sha256": "871338ec6b3bdace1c8b68bc1d84edaf425089f68b1da3822fa9ea04161ce6f3",
+      "bytes": 33514
+    },
+    {
+      "filename": "icon-ios-60x60@2x.png",
+      "sha256": "871338ec6b3bdace1c8b68bc1d84edaf425089f68b1da3822fa9ea04161ce6f3",
+      "bytes": 33514
+    },
+    {
+      "filename": "icon-ios-60x60@3x.png",
+      "sha256": "78f5afc1a9705ed1582aba7b9ecc957f478229e02718430426c62e6e0347cbb6",
+      "bytes": 69509
+    },
+    {
+      "filename": "icon-ios-64x64@2x.png",
+      "sha256": "94c1c20260738aa8604afbe43dce886da1d86f49a2b05371c948660eeab4c6d2",
+      "bytes": 37681
+    },
+    {
+      "filename": "icon-ios-64x64@3x.png",
+      "sha256": "82ba05ba4c2aea93843c75e4b9653e0e0dc5021f93fe271eb00513fc2e0ddc68",
+      "bytes": 77833
+    },
+    {
+      "filename": "icon-ios-68x68@2x.png",
+      "sha256": "b1780f5d681680266a714939cf3486164a4181272383e88a956263c948f155d4",
+      "bytes": 42077
+    },
+    {
+      "filename": "icon-ios-76x76@2x.png",
+      "sha256": "da6ddaaedaaa40c92da36ec7eb4cdc1d6e496c0a18e9603ac1d7e8d5c2925954",
+      "bytes": 51401
+    },
+    {
+      "filename": "icon-ios-83.5x83.5@2x.png",
+      "sha256": "c446ed8df15d11999b76c8ea51cf9ebfc3725797ae3277ed30f1486452b72f60",
+      "bytes": 60833
+    },
+    {
+      "filename": "icon-ios-1024x1024.png",
+      "sha256": "38b7ba74221f683dc7a24a128d0fb0c9fb3772ce14c0b6ed00305b1c1fd52a59",
+      "bytes": 1480532
+    }
+  ]
+}

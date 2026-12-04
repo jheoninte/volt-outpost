@@ -4,32 +4,44 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#091515" />
-    <title>VOLT OUTPOST — Evolve & Draft</title>
+    <link rel="icon" href="data:," />
+    <link rel="preload" as="image" href="./images/title-hangar.webp" />
+    <title>VOLT OUTPOST</title>
   </head>
-  <body>
+  <body data-screen="title">
     <main id="app">
+      <section id="campaign-shell" aria-label="VOLT OUTPOST">
+        <div id="title-screen" class="shell-scene">
+          <img class="hangar-background" src="./images/title-hangar.webp" alt="" fetchpriority="high" />
+          <div class="title-brand"><img src="./images/volt-logo.webp" alt="VOLT OUTPOST" /><p>BUILD YOUR LAST LINE OF DEFENSE</p></div>
+          <div class="boot-status" role="status"><span id="boot-label">기지 연결 중</span><span id="boot-percent">0%</span><div class="boot-track"><i id="boot-fill"></i></div><small>ENGINEER · BUILD · DEFEND</small></div>
+        </div>
+      </section>
       <canvas id="game" aria-label="VOLT OUTPOST. WASD 또는 방향키로 이동. 터치 화면에서는 드래그로 이동." tabindex="0"></canvas>
       <header class="topbar">
         <div class="brand"><span class="brand-icon">ϟ</span><div>VOLT<span>OUTPOST</span><small>ENGINEER / DEFEND / EVOLVE</small></div></div>
         <div class="status"><span class="live-dot"></span> DEFEND · EVOLVE · DRAFT</div>
+        <button id="language" aria-label="언어" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18C7 16 7 8 12 3Z"/></svg><span id="language-code">KO</span></button>
         <button id="mute" aria-label="음소거" aria-pressed="false">♪</button>
         <button id="pause" aria-label="일시정지" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g class="pause-bars" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></g><path class="resume-triangle" d="M7 3L21 12L7 21Z" fill="currentColor"/></svg></button>
       </header>
-      <section class="mission"><span class="eyebrow">03 / EVOLVE YOUR FORTRESS</span><h1>전력을 지켜라<span>.</span></h1><p id="objective">점선 발판 위에서 첫 포탑을 건설하세요.</p><div class="wallet-row"><span>◇ <strong id="wallet">18</strong><small> SCRAP</small></span><span class="bot-count">◇ <strong id="bots">00</strong> BOTS</span></div><div class="combo-label">MAGNET CHAIN <span id="combo">0 / 20</span></div><div class="combo-track"><div id="combo-fill"></div></div></section>
+      <section class="mission"><span class="eyebrow">03 / EVOLVE YOUR FORTRESS</span><h1>전력을 지켜라<span>.</span></h1><p id="objective">점선 발판 위에서 첫 포탑을 건설하세요.</p><div class="wallet-row"><span>◇ <strong id="wallet">18</strong><small data-i18n="scrap"> SCRAP</small></span><span class="bot-count">◇ <strong id="bots">00</strong> <span data-i18n="bots">BOTS</span></span></div><div class="combo-label"><span data-i18n="magnetChain">MAGNET CHAIN</span> <span id="combo">0 / 20</span></div><div class="combo-track"><div id="combo-fill"></div></div></section>
       <section class="wave-hud"><strong id="wave">WAVE 01</strong><span id="wave-detail">NEXT IN 3s</span></section>
+      <div id="stage-progress" hidden></div>
       <div id="perk-list" aria-label="이번 판에 획득한 카드"></div>
-      <aside class="telemetry"><span class="eyebrow">OUTPOST STATUS</span><div class="core-row">POWER CORE <strong id="core-health">100%</strong></div><div class="health-track"><div id="core-fill"></div></div><div class="stats"><div><span>ELIMINATED</span><strong id="kills">000</strong></div><div><span>UPTIME</span><strong id="time">00:00</strong></div></div></aside>
+      <aside class="telemetry"><span class="eyebrow">OUTPOST STATUS</span><div class="core-row"><span data-i18n="core">POWER CORE</span> <strong id="core-health">100%</strong></div><div class="health-track"><div id="core-fill"></div></div><div class="stats"><div><span data-i18n="kills">ELIMINATED</span><strong id="kills">000</strong></div><div><span data-i18n="time">UPTIME</span><strong id="time">00:00</strong></div></div></aside>
       <div class="sector">SECTOR 07 <span> / </span> THE STATIC FIELDS</div>
-      <footer><div class="controls"><span class="key">W A S D</span><span class="desktop-copy">또는 방향키로 이동</span><span class="touch-copy">화면을 드래그하여 이동</span><i></i><span>발판 위에 서면 건설</span></div><span class="build-tag"><span id="platform-status">CONNECTING…</span></span></footer>
+      <footer><div class="controls"><span class="key">W A S D</span><span data-i18n="moveKeys" class="desktop-copy">또는 방향키로 이동</span><span data-i18n="moveTouch" class="touch-copy">화면을 드래그하여 이동</span><i></i><span data-i18n="buildHint">발판 위에 서면 건설</span></div><span class="build-tag"><span id="platform-status">CONNECTING…</span></span></footer>
       <div class="boosters"><button id="scrap-boost" disabled>◇ ×2 / 3:00 · Ad</button><button id="shield-boost" disabled hidden>✚ SHIELD · Ad</button></div>
       <aside id="build-context" hidden><div><strong id="build-name"></strong><span id="build-cost"></span></div><small id="build-action"></small><div class="build-track"><i id="build-fill"></i></div></aside>
       <div id="ad-status" role="status" hidden>AD BREAK</div>
       <div id="toast" role="status" hidden></div>
       <section id="draft" role="dialog" aria-modal="true" aria-labelledby="draft-title" hidden>
-        <div class="draft-panel"><span id="draft-heading" class="eyebrow">WAVE 01 CLEAR</span><h2 id="draft-title">다음 전력을 선택하라<span>.</span></h2><p class="draft-subtitle">하나를 선택하세요 · 이번 출격 동안 유지됩니다</p><div id="card-grid"></div><div class="draft-actions"><button id="reroll" disabled>↻ REROLL · Ad</button><button id="take-all" disabled hidden>✦ ALL 3 · Ad</button></div><p class="draft-hint">클릭 · 터치 또는 키보드 1 / 2 / 3</p></div>
+        <div class="draft-panel"><span id="draft-heading" class="eyebrow">WAVE 01 CLEAR</span><h2 data-i18n="draftTitle" id="draft-title">다음 전력을 선택하라<span>.</span></h2><p data-i18n="draftSubtitle" class="draft-subtitle">하나를 선택하세요 · 이번 출격 동안 유지됩니다</p><div id="card-grid"></div><div class="draft-actions"><button id="reroll" disabled>↻ REROLL · Ad</button><button id="take-all" disabled hidden>✦ ALL 3 · Ad</button></div><p data-i18n="draftHint" class="draft-hint">클릭 · 터치 또는 키보드 1 / 2 / 3</p></div>
       </section>
       <div id="overlay" role="dialog" aria-modal="true" aria-labelledby="overlay-title" hidden>
         <div class="pause-card">
+          <button id="language-settings" data-i18n="language">언어</button>
           <div id="defeat-art" aria-hidden="true" hidden>
             <svg viewBox="0 0 320 168" fill="none">
               <ellipse cx="160" cy="145" rx="90" ry="12" fill="#111d24" opacity=".2"/>
@@ -48,17 +60,22 @@
           <h2 id="overlay-title">잠시 정지</h2>
           <p id="overlay-description">준비되면 전투를 계속하세요.</p>
           <div id="run-results" hidden>
-            <div class="result-wave"><span>최종 방어선</span><strong id="result-wave">WAVE 01</strong></div>
+            <div class="result-wave"><span data-i18n="finalWave">최종 방어선</span><strong id="result-wave">WAVE 01</strong></div>
             <div class="result-stats">
-              <div><span>방어 시간</span><strong id="result-time">0:00</strong></div>
-              <div><span>격파</span><strong id="result-kills">0</strong></div>
-              <div><span>수집한 자원</span><strong id="result-scrap">0</strong></div>
+              <div><span data-i18n="time">방어 시간</span><strong id="result-time">0:00</strong></div>
+              <div><span data-i18n="kills">격파</span><strong id="result-kills">0</strong></div>
+              <div><span data-i18n="totalScrap">수집한 자원</span><strong id="result-scrap">0</strong></div>
             </div>
           </div>
           <button id="haptics" aria-pressed="true" hidden>진동 켜짐</button>
           <button id="resume">전투 계속하기 <span>→</span></button>
+          <button id="pause-home" class="shell-secondary">홈으로 · 구간 시작부터 재개</button>
         </div>
       </div>
+      <dialog id="language-dialog" aria-labelledby="language-title">
+        <div class="language-heading"><div><small>VOLT OUTPOST</small><h2 id="language-title" data-i18n="languageTitle">인게임 텍스트 언어</h2></div><button id="language-close" data-i18n-aria="close" aria-label="닫기">×</button></div>
+        <div id="language-options" aria-labelledby="language-title"></div>
+      </dialog>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

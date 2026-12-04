@@ -11,12 +11,15 @@ export class Input {
   constructor(canvas: HTMLCanvasElement, onPause: () => void) {
     const movementKeys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'];
     window.addEventListener('keydown', event => {
+      if (document.querySelector('dialog[open]')) return;
+      if (document.body.dataset.screen && document.body.dataset.screen !== 'playing') return;
       if (movementKeys.includes(event.code)) { event.preventDefault(); this.keys.add(event.code); }
       if (event.code === 'Escape' && !event.repeat) onPause();
     });
     window.addEventListener('keyup', event => this.keys.delete(event.code));
     canvas.addEventListener('pointerdown', event => {
       event.preventDefault();
+      if (document.body.dataset.screen && document.body.dataset.screen !== 'playing') return;
       if (this.pointerId !== null || event.button !== 0) return;
       const bounds = canvas.getBoundingClientRect();
       this.pointerId = event.pointerId;

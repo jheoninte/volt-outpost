@@ -1,5 +1,7 @@
 # iOS 앱 출시 준비 브랜치
 
+최신 인계(2026-12-04): 먼저 [Mac 빌드 안내](mac-build-handoff.md)를 따른다. 현재 브랜치에는 홈·캠페인·새 iOS 광고/구매 SDK가 포함되어 있다. 아래 2026-12-03 Archive/업로드 결과는 이전 빌드 기록이다. 첨부 ZIP의 아이콘 16개 전부 일치 및 Xcode 연결은 2026-12-04 다시 확인했다.
+
 최신 인계(2026-12-03): 사용자 제공 iOS 아이콘 16개, iPhone/iPad 세로 고정, 노치·홈바 안쪽 추가 여백, 확대된 HUD 글자와 52px 버튼, SVG 일시정지/재개 아이콘, 일반/희귀/영웅 카드의 회색/하늘색/금색 배경과 확대된 효과 그림을 포함합니다. 작은 화면의 카드는 고정 헤더 아래에서 스크롤합니다. `npm run qa:portrait`는 320×568, 375×667, 390×844, 768×1024와 합성 안전영역을 확인합니다. 실제 기기의 회전 잠금과 WKWebView 안전영역 확인은 Mac/iPhone에서 진행합니다. 아래 과거 가로 화면 검증 기록은 현재 iOS 지원 방향을 의미하지 않습니다.
 
 2026-12-03: iOS 전용 금속 HUD·고해상도 기계 아트·조명·폭발/레이저 연출을 추가했습니다. `npm run qa:foundry`로 화면을 검증하며, 구현·엔진 유지 판단·실기기 검증 범위는 [iOS 아트 개선 기록](ios-foundry.md)을 참고하세요.
@@ -35,7 +37,7 @@ npm run ios:open
 
 현재 번들 ID는 사용자 지정 `com.interest.voltoutpost`, Team은 INTEREST LLC.의 `79978S7426`으로 등록·설정했습니다. App Store Connect Apple ID는 `6842262364`입니다. Xcode에서 해당 팀의 계정으로 로그인하고 서명을 확인합니다. `npm run ios:sync`는 기존 Xcode 번들 ID를 자동으로 바꾸지 않습니다. 콘솔 등록·IAP·AdMob·Firebase/Analytics의 상태와 Mac 인계는 [콘솔 인계 기록](ios-console-handoff.md)을 먼저 확인하세요.
 
-Simulator 또는 연결한 iPhone을 선택하고 실행합니다. iPhone 진동은 네이티브 Haptics 플러그인을 사용하므로 Safari의 웹 진동 미지원과 무관합니다. iPad/Simulator처럼 진동 모터가 없는 환경에서는 피드백이 없을 수 있습니다. 앱을 떠나면 입력·음악·시뮬레이션이 정지하고 돌아와도 수동 재개를 유지합니다. iPhone/iPad는 정방향 세로 화면으로 고정합니다. 기기를 돌려도 게임 화면은 회전하지 않습니다. 현재 iOS 앱 빌드의 광고는 비활성화되어 있습니다.
+Simulator 또는 연결한 iPhone을 선택하고 실행합니다. iPhone 진동은 네이티브 Haptics 플러그인을 사용하므로 Safari의 웹 진동 미지원과 무관합니다. iPad/Simulator처럼 진동 모터가 없는 환경에서는 피드백이 없을 수 있습니다. 앱을 떠나면 입력·음악·시뮬레이션이 정지하고 돌아와도 수동 재개를 유지합니다. iPhone/iPad는 정방향 세로 화면으로 고정합니다. 기기를 돌려도 게임 화면은 회전하지 않습니다. 현재 iOS 네이티브 빌드는 Google 테스트 광고와 광고 제거 구매/복원 코드를 포함합니다. 새 SDK의 Xcode 빌드·실기기 검증은 남아 있으며 웹 에뮬레이션만으로 확인되지 않습니다.
 
 웹 소스를 수정한 뒤에는 매번 `npm run ios:sync`로 앱 리소스를 갱신합니다. 앱 아이콘은 사용자가 제공한 iOS 크기별 PNG 16개와 Contents.json으로 교체했습니다. 1024×1024 App Store 아이콘을 포함하며, 원본 크기를 그대로 사용합니다. `npm run ios:art`는 이 아이콘을 보존하고 시작 화면만 다시 생성합니다. 시작 화면을 다시 만들 때만 `npm run qa:visual:install`로 로컬 Chromium을 설치하고 `npm run ios:art`를 실행합니다.
 
@@ -47,7 +49,7 @@ Simulator 또는 연결한 iPhone을 선택하고 실행합니다. iPhone 진동
 4. Xcode의 실행 대상을 `Any iOS Device (arm64)`로 바꾸고 Product → Archive → Distribute App → App Store Connect로 업로드합니다.
 5. TestFlight에서 실기기 설치를 진행합니다. 이후 스토어 스크린샷·지원 URL·개인정보 처리방침 URL·앱 설명·연령 등급·App Privacy 응답을 채우고 심사를 제출합니다.
 
-현재 구성은 자체 분석·광고·추적 SDK를 사용하지 않고, 음소거·진동 설정만 로컬에 보관합니다. 매니페스트는 수집·추적 없음으로 준비했으며, 향후 SDK를 추가하면 App Privacy 및 필요한 API 사유도 실제 동작에 맞춰 갱신해야 합니다. 음악 버퍼는 런타임에 약 130MiB PCM을 사용할 수 있으므로 저사양 기기의 메모리 확인이 남아 있습니다.
+현재 구성에는 네이티브 AdMob/UMP 및 StoreKit 플러그인이 추가되었습니다. Firebase 분석은 미연결입니다. 이전의 수집·추적 없음 초안을 그대로 제출하지 말고, 새 SDK의 실제 동작과 최종 Archive의 매니페스트에 맞춰 개인정보처리방침·App Privacy 및 필요한 API 사유를 검토해야 합니다. 음악 버퍼는 런타임에 약 130MiB PCM을 사용할 수 있으므로 저사양 기기의 메모리 확인이 남아 있습니다.
 
 ## 수동 GitHub 빌드
 

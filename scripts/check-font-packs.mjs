@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {createHash} from 'node:crypto';
+import {build} from 'vite';
+const manifest=JSON.parse(await fs.readFile('licenses/fonts/manifest.json','utf8'));
+const out=path.resolve('.qa/font-packs/all-languages');
+await build({mode:'ios',base:'./',logLevel:'error',build:{outDir:out,emptyOutDir:true}});
+const files=await fs.readdir(path.join(out,'assets'));
+const fonts=files.filter(n=>n.endsWith('.woff2'));
+assert.equal(fonts.length,7,'Every language must be available offline');
+const hashes=await Promise.all(fonts.map(async n=>createHash('sha256').update(await fs.readFile(path.join(out,'assets',n))).digest('hex')));
+for(const font of manifest)assert(hashes.includes(font.sha256),`Missing ${font.role}`);
+assert((await fs.readFile(path.join(out,'fonts/LICENSES.txt'),'utf8')).includes('SIL OPEN FONT LICENSE'));
+console.log('PASS: Inter and all six Noto Sans script faces bundled with licenses');

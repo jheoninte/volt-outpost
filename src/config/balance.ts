@@ -4,6 +4,26 @@ export const BALANCE = {
   worldSize: 1600,
   fixedDt: 1 / 60,
   maxFrameDt: 0.1,
+  campaign: {
+    stagePowerStep: 0.04,
+    warningSeconds: 1.8,
+    packetStarts: [0, 0.36, 0.70],
+    packetShares: [0.25, 0.33, 0.42],
+    packetSpacing: 0.22,
+    maxPacketGapSeconds: 10,
+    interceptRadius: 210,
+    interceptStunSeconds: 0.3,
+    interceptCooldownSeconds: 2,
+    // Same enemy budget, different readable threats and directions. No hidden adaptation.
+    profiles: [
+      { lanes: 2, flank: 1, normal: 1, runner: 1, shielded: 1, tank: 1, disruptor: 0.8, splitter: 0.8 },
+      { lanes: 3, flank: 3, normal: 1, runner: 1.8, shielded: 0.75, tank: 0.7, disruptor: 0.7, splitter: 1 },
+      { lanes: 2, flank: 1, normal: 1, runner: 0.9, shielded: 0.8, tank: 0.8, disruptor: 1.8, splitter: 0.8 },
+      { lanes: 3, flank: 1, normal: 0.8, runner: 1.3, shielded: 0.8, tank: 1, disruptor: 0.7, splitter: 1.8 },
+      { lanes: 2, flank: 3, normal: 0.8, runner: 0.8, shielded: 1.8, tank: 1.4, disruptor: 0.8, splitter: 0.7 },
+      { lanes: 4, flank: 1, normal: 0.8, runner: 1.1, shielded: 1.1, tank: 1.1, disruptor: 1.1, splitter: 1.1 },
+    ],
+  },
   // 초반 플레이어 36.4 DPS / 사거리 275 -> 포탑(33.3+ DPS, 사거리 310+)이 주력, 플레이어는 앞선 백업
   player: { speed: 260, radius: 16, range: 275, cooldown: 0.22, damage: 8 },
   bullet: { speed: 820, radius: 4, life: 0.65, capacity: 384 },

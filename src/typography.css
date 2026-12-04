@@ -1,0 +1,122 @@
+/* Local OFL subsets. All font URLs resolve inside web/iOS packages.
+   Source repertoire and hashes: licenses/fonts/manifest.json; licenses/fonts/. */
+@font-face{font-family:'Inter';src:url('../assets/fonts/latin.woff2') format('woff2');font-weight:100 900;font-display:swap;}
+@font-face{font-family:'Noto Sans KR';src:url('../assets/fonts/ko.woff2') format('woff2');font-weight:100 900;font-display:swap;}
+@font-face{font-family:'Noto Sans JP';src:url('../assets/fonts/ja.woff2') format('woff2');font-weight:100 900;font-display:swap;}
+@font-face{font-family:'Noto Sans SC';src:url('../assets/fonts/sc.woff2') format('woff2');font-weight:100 900;font-display:swap;}
+@font-face{font-family:'Noto Sans TC';src:url('../assets/fonts/tc.woff2') format('woff2');font-weight:100 900;font-display:swap;}
+@font-face{font-family:'Noto Sans Thai';src:url('../assets/fonts/thai.woff2') format('woff2');font-weight:100 900;font-display:swap;}
+@font-face{font-family:'Noto Sans Devanagari';src:url('../assets/fonts/deva.woff2') format('woff2');font-weight:100 900;font-display:swap;}
+:root{--font-info:Inter,'Noto Sans KR',sans-serif;--font-heading:var(--font-info);--font-numeric:var(--font-info);font-family:var(--font-info);font-synthesis:none}
+:lang(ko){--script-font:'Noto Sans KR'}
+:lang(ja){--script-font:'Noto Sans JP'}
+:lang(zh-Hans){--script-font:'Noto Sans SC'}
+:lang(zh-Hant){--script-font:'Noto Sans TC'}
+:lang(th){--script-font:'Noto Sans Thai'}
+:lang(hi){--script-font:'Noto Sans Devanagari'}
+#language-options button{font-family:Inter,var(--script-font),sans-serif}
+button{font-synthesis:none}
+.brand,.draft-panel h2,.pause-card h2,.perk-card>strong,#build-name,
+.ios-foundry .brand,.ios-foundry .draft-panel h2,.ios-foundry .pause-card h2{font-family:var(--font-heading);font-style:normal;letter-spacing:0;line-height:1.2}
+.wallet-row strong,.card-metric,.result-wave>strong,.result-stats strong,.stats strong,
+.ios-foundry .wallet-row strong,.ios-foundry .wallet-row .bot-count strong{
+  font-family:var(--font-numeric);font-weight:750;font-style:normal;font-variant-numeric:tabular-nums lining-nums;letter-spacing:0;
+}
+.card-metric{line-height:1.4}
+#wave,#wave-detail,#core-health,#combo,#build-cost,.card-rarity small{font-variant-numeric:tabular-nums lining-nums}
+.pause-card button,.draft-actions button,.card-pick{font-family:var(--font-heading);font-weight:650;line-height:1.4}
+.card-description,.draft-subtitle,.pause-card p,#build-action{font-family:var(--font-info);font-weight:750;line-height:1.6;letter-spacing:0;word-break:normal;overflow-wrap:anywhere}
+.card-description{font-size:14px;color:#354940}
+.draft-subtitle,.pause-card p{font-size:15px}
+.perk-card>strong{line-height:1.35}
+/* Keep outlines out of dense body text. Shallow shadows preserve open counters. */
+.ios-foundry .wallet-row strong{text-shadow:0 2px 0 #523915}
+.ios-foundry .wave-hud strong{text-shadow:0 1px 0 #08171e;font-family:var(--font-heading)}
+.ios-foundry .brand{line-height:1.05;text-shadow:0 2px 0 #09151f}
+.ios-foundry .brand div>span{letter-spacing:1px;margin-top:0}
+.ios-foundry .brand small,.ios-foundry .bot-count{font-family:var(--font-info);font-style:normal}
+.ios-foundry .combo-label,.ios-foundry .core-row{font-style:normal}
+.ios-foundry .card-description{font-size:14px;line-height:1.6}
+.ios-foundry #build-action{font-size:13px;line-height:1.5}
+.ios-foundry .draft-panel h2{letter-spacing:0}
+@media(max-width:650px){
+  .card-description,.ios-foundry .card-description{font-size:13px;line-height:1.6}
+  .draft-subtitle,.ios-foundry .draft-subtitle{font-size:13px;line-height:1.6}
+  .draft-panel h2,.ios-foundry .draft-panel h2{font-size:clamp(21px,5.6vw,27px);line-height:1.35}
+  .perk-card,.ios-foundry .perk-card{min-height:148px}
+  .perk-card>strong{font-size:18px;letter-spacing:0}
+  .card-rarity{font-size:10px;letter-spacing:.04em}
+  .controls,.ios-foundry .controls{font-size:11px;line-height:1.5;flex-wrap:wrap}
+  .wave-hud>span{font-size:11px}
+  .wave-hud strong{font-size:13px}
+  .combo-label{font-size:10px}
+  #toast{font-size:14px;line-height:1.5}
+  #build-action{font-size:12px}
+  #draft{scroll-padding-top:96px}
+}
+@media(max-width:360px){
+  .ios-foundry .brand{font-size:22px}.ios-foundry .brand div>span{font-size:13px}
+  .ios-foundry .wallet-row strong{font-size:36px}
+  .perk-card,.ios-foundry .perk-card{padding-left:100px}
+  .card-art{width:110px;left:-7px}
+}
+/* Short landscape: retain 13px body copy by placing the diagram beside the
+   title/metric, rather than compressing the text or hiding the draft heading. */
+@media(max-height:500px) and (min-width:651px){
+  .draft-panel h2,.ios-foundry .draft-panel h2{font-size:22px;line-height:1.25;margin:4px 0 9px}
+  .draft-panel>.eyebrow,.ios-foundry .draft-panel>.eyebrow{font-size:11px;line-height:1.3}
+  .perk-card,.ios-foundry .perk-card{display:grid;grid-template-columns:68px minmax(0,1fr);grid-template-rows:auto auto auto 1fr;column-gap:10px;row-gap:4px;min-height:180px;padding:12px}
+  .card-rarity{grid-column:1/-1;font-size:10px;line-height:1.4}
+  .card-art{grid-column:1;grid-row:2/4;width:68px;height:68px;margin:0}
+  .perk-card>strong{grid-column:2;grid-row:2;font-size:17px;line-height:1.3}
+  .card-metric{grid-column:2;grid-row:3;font-size:16px;line-height:1.35;margin:0}
+  .card-description,.ios-foundry .card-description{grid-column:1/-1;grid-row:4;font-size:13px;line-height:1.5;margin:6px 0 0}
+  .card-pick,.draft-hint{display:none}
+}
+
+/* Language control is part of the real HUD on every platform. */
+#language{pointer-events:auto;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:1px;min-width:44px;min-height:44px;padding:4px;border:2px solid #59706c;border-bottom:4px solid #0a141a;border-radius:6px;background:#263a3f;color:#e3dbbf;font-size:10px;font-weight:700}
+#language svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7}
+#language{margin-left:auto}#mute{margin-left:0}
+.ios-foundry #language{width:52px;height:52px;background:#16343f;color:#d1fbff;border-color:#83cbd1}
+#language-dialog{width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 32px);margin:auto;padding:20px;border:1px solid #83cbd1;border-top:4px solid #ffd071;border-radius:12px;background:#152c34;color:#edf8f5;box-shadow:0 16px 64px #0009;overscroll-behavior:contain}
+#language-dialog::backdrop{background:#061118d9}
+.language-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.language-heading small{font-size:10px;letter-spacing:.16em;color:#ffcf73}
+.language-heading h2{font-size:20px;line-height:1.5;margin:5px 0 0;overflow-wrap:anywhere}
+#language-close{flex:0 0 44px;min-height:44px;border:1px solid #759a9c;border-radius:8px;background:#29434a;color:#eafff9;font-size:28px}
+#language-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#language-dialog{overflow:hidden}
+.pause-card{position:relative;overflow-y:auto}
+.pause-card #language-settings{position:absolute;right:12px;top:12px;width:auto;max-width:50%;min-height:44px;margin:0;padding:8px 12px;text-align:center;font-size:12px;line-height:1.5}
+#language-options{max-height:calc(100dvh - 190px);overflow-y:auto;overscroll-behavior:contain;padding:3px}
+#language-options button{min-height:48px;padding:10px 12px;border:1px solid #547579;border-radius:7px;background:#203b44;color:#edf8f5;font-size:15px;line-height:1.5;text-align:left;overflow-wrap:anywhere}
+#language-options button[aria-pressed=true]{border:2px solid #ffd071;background:#3f4132;color:#ffe5ac;padding:9px 11px}
+#language-options button:focus-visible,#language-close:focus-visible{outline:3px solid #b2eef0;outline-offset:2px}
+.wave-hud strong,.wave-hud>span,.ios-foundry .wave-hud strong,.ios-foundry .wave-hud>span{white-space:normal;overflow-wrap:anywhere;max-width:100%;text-align:right}
+.ios-foundry .wave-hud strong{font-size:17px;line-height:1.3}
+.core-row{gap:5px}.core-row>span{min-width:0;overflow-wrap:anywhere}.core-row strong{white-space:nowrap}
+#build-context>div:first-child{flex-wrap:wrap}#build-name{overflow-wrap:anywhere;min-width:0}
+.card-description{word-break:normal;overflow-wrap:anywhere}
+.combo-label>span:first-child{color:inherit;white-space:normal}
+.draft-hint::after{content:none!important}
+@media(pointer:coarse){.draft-hint{font-size:11px}}
+@media(max-width:650px){
+ .topbar,.ios-foundry .topbar{gap:6px}
+ .brand,.ios-foundry .brand{font-size:24px;line-height:1.05}.brand div>span,.ios-foundry .brand div>span{font-size:14px;letter-spacing:1px}
+ .brand small,.ios-foundry .brand small,.brand-icon,.ios-foundry .brand-icon{display:none}
+ #language,.ios-foundry #language,#mute,#pause,.ios-foundry #mute,.ios-foundry #pause{width:44px;height:44px;min-width:44px;min-height:44px}
+ .ios-foundry .mission{width:46%}.ios-foundry .telemetry{width:43%}
+ .ios-foundry .wallet-row strong{font-size:36px}.ios-foundry .wallet-row{gap:6px}
+ .bot-count,.ios-foundry .bot-count{font-size:10px!important}.ios-foundry .wallet-row .bot-count strong{font-size:11px}
+ .combo-label{gap:5px;line-height:1.4}.combo-label>span{white-space:nowrap}
+ .ios-foundry .combo-label{font-size:10px}
+ .controls,.ios-foundry .controls{font-size:11px;line-height:1.5}
+ .ios-foundry footer{min-height:44px;padding:8px}
+ .ios-foundry .wave-hud{min-height:64px}
+ #build-context,.ios-foundry #build-context{bottom:calc(var(--hud-bottom,16px) + 92px)}
+ .perk-card>strong{overflow-wrap:anywhere;font-size:17px}
+ .perk-card,.ios-foundry .perk-card{min-height:166px}
+ .draft-panel h2,.ios-foundry .draft-panel h2{font-size:22px}
+ .ios-foundry .core-row{font-size:10px}.ios-foundry .core-row strong{font-size:12px}
+}

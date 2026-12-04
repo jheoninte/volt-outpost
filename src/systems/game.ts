@@ -1,4 +1,4 @@
-import { BALANCE as B, PAD_DEFINITIONS, evolutionTier, turretPower, bossHp, SCRAP_GRADES, SCRAP_DROPS, scrapGrade, type EnemyKind } from '../config/balance';
+import { BALANCE as B, PAD_DEFINITIONS, evolutionTier, turretPower, bossHp, SCRAP_GRADES, SCRAP_DROPS, scrapGrade, createRunModifiers, type EnemyKind } from '../config/balance';
 import { ObjectPool } from '../core/pool';
 import { Pad } from '../entities/pad';
 import { turretRange, gatlingBarrelIndex } from '../entities/turret';
@@ -9,17 +9,18 @@ import { shortestAngle } from '../core/microJuice';
 import { Craft, CombatSound } from './craft';
 
 export const CENTER = B.worldSize / 2;
+const CHECKPOINT_VALUES = ['coreHp', 'coreMax', 'wallet', 'earned', 'spent', 'overflowScrap', 'expiredScrap', 'kills', 'elapsed', 'weaponLevel', 'expansionStage', 'builtCount', 'purchases', 'lastPurchaseAt', 'rewardRemainder', 'scrapBoost', 'shield', 'combo', 'comboTimer', 'fever', 'feverActivations'] as const;
 export class Game {
   readonly craft = new Craft();
   readonly enemies = new ObjectPool(B.enemy.capacity, () => ({ active: false, x: 0, y: 0, hp: 0, flash: 0, squash: 0, hitAngle: 0, damageTextClock: 0, knockX: 0, knockY: 0, joltX: 0, joltY: 0, joltVX: 0, joltVY: 0, arrival: 0, facing: 0, stun: 0, empTarget: -1, empCooldown: 0, generation: 0, gait: 0, shock: 0, shockGold: false as boolean, leakClock: 0, charging: false, charge: 0, aimX: 0, aimY: 0, attack: 0, phase: 0, slow: 0, slowFactor: 1, freeze: 0, hitMark: 0, kind: 'normal' as EnemyKind, maxHp: B.enemy.hp as number, radius: B.enemy.radius as number, speed: B.enemy.speed as number, contactDamage: B.enemy.contactDamage as number }));
-  readonly bullets = new ObjectPool(B.bullet.capacity, () => ({ active: false, x: 0, y: 0, previousX: 0, previousY: 0, vx: 0, vy: 0, life: 0, damage: 0, splash: false, critical: false, color: '', pierce: 0, hitMask: new Uint8Array(B.enemy.capacity) }));
+  readonly bullets = new ObjectPool(B.bullet.capacity, () => ({ active: false, x: 0, y: 0, previousX: 0, previousY: 0, vx: 0, vy: 0, life: 0, damage: 0, splash: false, critical: false, engineer: false, color: '', pierce: 0, hitMask: new Uint8Array(B.enemy.capacity) }));
   readonly particles = new ObjectPool(B.particle.capacity, () => ({ active: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, maxLife: 1, color: '', size: 0 }));
   readonly scraps = new ObjectPool(B.scrap.capacity, () => ({ active: false, x: 0, y: 0, vx: 0, vy: 0, age: 0, value: 0, grade: 0, speed: 0, magnetAge: 0, claimedBy: -1, generation: 0 }));
   readonly numbers = new ObjectPool(B.fx.numberCapacity, () => ({ active: false, x: 0, y: 0, life: 0, text: '', color: '', pop: 1, damage: false }));
   readonly beams = new ObjectPool(B.fx.beamCapacity, () => ({ active: false, x: 0, y: 0, endX: 0, endY: 0, life: 0, maxLife: 0, color: '', width: 0, pulse: false, radius: 0, kind: 0 }));
   readonly drones = new ObjectPool(B.drone.capacityPerKind * 2, () => ({ active: false, x: CENTER, y: CENTER, repair: false, target: -1, targetGeneration: 0, cargo: 0, pieces: 0, phase: 0 }));
   readonly pads = PAD_DEFINITIONS.map(definition => new Pad(definition));
-  readonly player = { x: CENTER, y: CENTER + 140, angle: -Math.PI / 2, cooldown: 0, recoil: 0, muzzle: 0, stride: 0, vx: 0, vy: 0, lowerAngle: -Math.PI / 2, leanX: 0, leanY: 0, intake: 0, dustClock: 0 };
+  readonly player = { x: CENTER, y: CENTER + 140, angle: -Math.PI / 2, cooldown: 0, recoil: 0, muzzle: 0, stride: 0, vx: 0, vy: 0, lowerAngle: -Math.PI / 2, leanX: 0, leanY: 0, intake: 0, dustClock: 0, interceptTarget: -1 };
   coreHp: number = B.core.hp;
   coreMax: number = B.core.hp;
   wallet: number = B.economy.startingScrap;
@@ -69,6 +70,7 @@ export class Game {
   private readonly deathSplit = new Uint8Array(B.enemy.capacity);
   shake = 0;
   gameOver = false;
+  lastCoreThreat: EnemyKind | null = null;
   weaponLevel = 0;
   combo = 0;
   comboTimer = 0;
@@ -81,6 +83,9 @@ export class Game {
   bannerTime = 0;
   private hitSequence = 0;
   private moving = false;
+  private _campaignStage = -1;
+  get campaignStage(): number { return this._campaignStage; }
+  set campaignStage(stage: number) { this._campaignStage = stage; this.wave.campaignStage = stage; }
   // Inject RNG to reproduce economy/combat failures without a browser.
   constructor(private readonly random: () => number = Math.random, readonly wavesEnabled = true) { this.draft = new CardDraft(random); this.wave = new WaveDirector(random); }
   get modifiers() { return this.draft.modifiers; }
@@ -88,7 +93,7 @@ export class Game {
   get unlockedHalfWidth(): number { return B.expansion.initialHalfWidth + this.expansionStage * B.expansion.halfWidthPerStage; }
   get leftBound(): number { return CENTER - B.expansion.initialHalfWidth - (this.expansionStage >= 1 ? B.expansion.halfWidthPerStage : 0); }
   get rightBound(): number { return CENTER + B.expansion.initialHalfWidth + (this.expansionStage >= 2 ? B.expansion.halfWidthPerStage : 0); }
-  private readonly spawnWaveEnemy = (kind: EnemyKind, side: number): boolean => this.spawn(kind, side);
+  private readonly spawnWaveEnemy = (kind: EnemyKind, side: number, offset?: number): boolean => this.spawn(kind, side, NaN, NaN, NaN, offset);
   private readonly cardAllowed = (condition: CardCondition): boolean => {
     if (condition === 'any') return true;
     for (const p of this.pads) if (p.level > 0 && (condition === 'turret' ? p.isTurret : p.kind === condition)) return true;
@@ -101,15 +106,48 @@ export class Game {
     this.numbers.clear(); this.beams.clear(); this.drones.clear(); this.fields.clear(); this.decals.clear(); this.trails.clear(); this.casings.clear(); this.microFx.clear(); this.coreDanger = this.shakeAngle = 0; this.wave.reset(); this.draft.reset();
     this.hitStop = this.scrapBoost = this.shield = this.bossSerial = 0; this.shieldUsed = false;
     for (const pad of this.pads) pad.reset();
-    Object.assign(this.player, { x: CENTER, y: CENTER + 140, angle: -Math.PI / 2, cooldown: 0, recoil: 0, muzzle: 0, stride: 0, vx: 0, vy: 0, lowerAngle: -Math.PI / 2, leanX: 0, leanY: 0, intake: 0, dustClock: 0 });
+    Object.assign(this.player, { x: CENTER, y: CENTER + 140, angle: -Math.PI / 2, cooldown: 0, recoil: 0, muzzle: 0, stride: 0, vx: 0, vy: 0, lowerAngle: -Math.PI / 2, leanX: 0, leanY: 0, intake: 0, dustClock: 0, interceptTarget: -1 });
     this.coreHp = this.coreMax = B.core.hp; this.wallet = B.economy.startingScrap;
     this.earned = this.spent = this.overflowScrap = this.expiredScrap = this.kills = this.elapsed = this.shake = this.weaponLevel = 0;
     this.combo = this.comboTimer = this.fever = this.feverActivations = this.builtCount = this.bannerTime = this.hitSequence = 0;
-    this.banner = ''; this.gameOver = false; this.purchases = this.lastPurchaseAt = 0;
+    this.banner = ''; this.gameOver = false; this.lastCoreThreat = null; this.purchases = this.lastPurchaseAt = 0;
     this.expansionStage = this.evolutionSlow = this.evolutionSerial = this.shotSerial = this.teslaSerial = this.pickupSerial = this.pickupPitch = this.waveSerial = this.rewardRemainder = this.deathCount = 0;
     this.depositSerial = this.depositProgress = this.warningClock = this.killCursor = 0;
     this.killTimes.fill(-Infinity); this.lastMulti = -Infinity;
     for (const drill of this.drills) drill.stored = 0;
+  }
+
+  /** Canonical checkpoint: only at a cleared boundary, after the card is applied.
+   * Combat clocks/particles are not replayed; persistent frost/plasma and loot are. */
+  checkpoint() {
+    const values = {} as Record<typeof CHECKPOINT_VALUES[number], number>;
+    for (const key of CHECKPOINT_VALUES) values[key] = this[key];
+    return {
+      wave: this.wave.number, values, shieldUsed: this.shieldUsed,
+      player: { x: this.player.x, y: this.player.y },
+      pads: this.pads.map(p => ({ level: p.level, paid: p.paid, shots: p.shots, cooldown: p.cooldown, disabled: p.disabled })),
+      drills: this.drills.map(d => d.stored),
+      stacks: Array.from(this.draft.stacks), modifiers: { ...this.modifiers },
+      scraps: this.scraps.items.filter(s => s.active).map(s => ({ ...s, claimedBy: -1 })),
+      drones: this.drones.items.filter(d => d.active).map(d => ({ ...d, target: -1, targetGeneration: 0 })),
+      fields: this.fields.items.filter(f => f.active).map(f => ({ ...f })),
+    };
+  }
+
+  restoreCheckpoint(state: GameCheckpoint): void {
+    this.reset();
+    for (const key of CHECKPOINT_VALUES) this[key] = state.values[key];
+    this.shieldUsed = state.shieldUsed;
+    Object.assign(this.player, state.player);
+    for (let i = 0; i < this.pads.length; i++) Object.assign(this.pads[i], state.pads[i]);
+    for (let i = 0; i < this.drills.length; i++) this.drills[i].stored = state.drills[i];
+    this.draft.stacks.set(state.stacks); Object.assign(this.modifiers, state.modifiers);
+    for (const item of state.scraps) Object.assign(this.scraps.acquire()!, item);
+    for (const item of state.drones) Object.assign(this.drones.acquire()!, item);
+    for (const item of state.fields) Object.assign(this.fields.acquire()!, item);
+    this.wave.number = state.wave;
+    this.wave.countdown = B.wave.countdown;
+    this.wave.powerMultiplier = this.campaignStage < 0 ? 1 : 1 + this.campaignStage * B.campaign.stagePowerStep;
   }
 
   burst(x: number, y: number, color: string, count: number, speed = 160): void {
@@ -135,9 +173,9 @@ export class Game {
 
   notify(message: string): void { this.banner = message; this.bannerTime = 2.5; }
 
-  spawn(kind: EnemyKind = 'normal', spawnSide = -1, spawnX = NaN, spawnY = NaN, popAngle = NaN): boolean {
+  spawn(kind: EnemyKind = 'normal', spawnSide = -1, spawnX = NaN, spawnY = NaN, popAngle = NaN, plannedOffset?: number): boolean {
     const e = this.enemies.acquire(); if (!e) return false;
-    const side = spawnSide >= 0 ? spawnSide : Math.floor(this.random() * 4), offset = this.random();
+    const side = spawnSide >= 0 ? spawnSide : Math.floor(this.random() * 4), offset = plannedOffset ?? this.random();
     const margin = B.wave.spawnRadius - B.expansion.halfHeight;
     // Choose a rectangular perimeter so corner spawns never occur inside the base.
     e.x = side === 0 ? this.leftBound - margin : side === 1 ? this.rightBound + margin : this.leftBound + (this.rightBound - this.leftBound) * offset;
@@ -148,7 +186,7 @@ export class Game {
     if (Number.isFinite(spawnX)) { e.x = spawnX; e.y = spawnY; }
     e.facing = Math.atan2(CENTER - e.y, CENTER - e.x); e.stun = e.empCooldown = 0; e.empTarget = -1; e.generation++;
     const stats = B.enemyTypes[kind];
-    e.kind = kind; e.hp = e.maxHp = kind === 'boss' ? bossHp(this.wave.number) : (this.wavesEnabled ? this.wave.hp : B.enemy.hp) * stats.hp;
+    e.kind = kind; e.hp = e.maxHp = kind === 'boss' ? bossHp(this.wave.number) * this.wave.powerMultiplier : (this.wavesEnabled ? this.wave.hp : B.enemy.hp) * stats.hp;
     e.radius = stats.radius; e.speed = B.enemy.speed * stats.speed; e.contactDamage = B.enemy.contactDamage * stats.damage;
     e.joltX = e.joltY = e.joltVX = e.joltVY = e.charge = 0; e.charging = false; e.aimX = e.aimY = CENTER;
     e.arrival = kind === 'boss' ? B.boss.arrivalSeconds+B.boss.dropSeconds : 0; e.shock = e.leakClock = e.gait = 0; e.shockGold=false;
@@ -468,6 +506,7 @@ export class Game {
 
   private hitCore(enemy: (typeof this.enemies.items)[number]): void {
     if (this.shield <= 0) {
+      this.lastCoreThreat = enemy.kind;
       this.coreHp = Math.max(0, this.coreHp - enemy.contactDamage);
       this.coreDanger = B.polish.coreDangerSeconds;
     }
@@ -570,23 +609,33 @@ export class Game {
     return result;
   }
 
-  private shoot(x: number, y: number, angle: number, damage: number, splash: boolean, color: string, offset = 0, pierce = 0, critical = false): void {
+  private shoot(x: number, y: number, angle: number, damage: number, splash: boolean, color: string, offset = 0, pierce = 0, critical = false, engineer = false): void {
     const b = this.bullets.acquire(); if (!b) return;
     angle += (this.craft.random()*2-1)*B.caliber.gatlingSpread;
     const cos = Math.cos(angle), sin = Math.sin(angle);
     b.x = b.previousX = x + cos * 28 - sin * offset; b.y = b.previousY = y + sin * 28 + cos * offset;
     b.vx = cos * B.bullet.speed; b.vy = sin * B.bullet.speed; b.life = B.bullet.life;
-    b.damage = damage; b.splash = splash; b.color = color; b.pierce = pierce; b.critical = critical; b.hitMask.fill(0);
+    b.damage = damage; b.splash = splash; b.color = color; b.pierce = pierce; b.critical = critical; b.engineer = engineer; b.hitMask.fill(0);
     this.ejectCasing(x, y, angle);
   }
 
   private updateWeapon(inputX: number, inputY: number): void {
-    const e = this.nearest(this.player.x, this.player.y, B.player.range);
+    let e = this.nearest(this.player.x, this.player.y, B.player.range);
+    this.player.interceptTarget = -1;
+    if (this.campaignStage >= 0) {
+      let best: number = B.campaign.interceptRadius;
+      for (let i = 0; i < this.enemies.items.length; i++) {
+        const candidate = this.enemies.items[i];
+        if (!candidate.active || candidate.arrival > 0 || candidate.kind !== 'disruptor' || !candidate.charging) continue;
+        const distance = Math.hypot(candidate.x - this.player.x, candidate.y - this.player.y);
+        if (distance < best) { best = distance; e = candidate; this.player.interceptTarget = i; }
+      }
+    }
     if (e) {
       this.player.angle = Math.atan2(e.y - this.player.y, e.x - this.player.x);
       if (this.player.cooldown <= 0) {
         const shots = 1 + this.modifiers.multishot;
-        for (let i = 0; i < shots; i++) this.shoot(this.player.x, this.player.y, this.player.angle + (i - (shots - 1) / 2) * B.combat.multishotSpread, B.player.damage * (1 + this.weaponLevel * B.combat.weaponDamagePerLevel), false, '#ffe3a6', 0, this.modifiers.pierce);
+        for (let i = 0; i < shots; i++) this.shoot(this.player.x, this.player.y, this.player.angle + (i - (shots - 1) / 2) * B.combat.multishotSpread, B.player.damage * (1 + this.weaponLevel * B.combat.weaponDamagePerLevel), false, '#ffe3a6', 0, this.modifiers.pierce, false, true);
         this.shotSerial++;
         this.player.recoil = 4; this.player.muzzle = 0.055; this.player.cooldown = B.player.cooldown;
       }
@@ -856,6 +905,14 @@ export class Game {
           const discriminant = Math.max(0, projection * projection - a * (fx * fx + fy * fy - e.radius * e.radius));
           const hitT = a > 0 ? Math.max(0, Math.min(1, (-projection - Math.sqrt(discriminant)) / a)) : 0;
           this.damageEnemy(e, b.damage, b.critical, b.previousX, b.previousY, b.previousX + sx * hitT, b.previousY + sy * hitT, true);
+          if (this.campaignStage >= 0 && b.engineer && e.active && e.kind === 'disruptor' && e.charging) {
+            // A nearby engineer can stop the charge; turret bullets alone cannot stun-lock EMPs.
+            e.charging = false; e.charge = 0; e.empTarget = -1;
+            e.stun = Math.max(e.stun, B.campaign.interceptStunSeconds);
+            e.empCooldown = B.campaign.interceptCooldownSeconds;
+            this.text(e.x, e.y - 30, 'EMP STOP', '#ffda88', true);
+            this.craft.sound(7);
+          }
           const length = Math.hypot(b.vx, b.vy) || 1, force = B.polish.bulletKnockbackSpeed * (e.kind === 'boss' ? 0.04 : 1);
           e.knockX += b.vx / length * force; e.knockY += b.vy / length * force;
           if (b.splash) {
@@ -976,4 +1033,27 @@ export class Game {
     for (const n of this.numbers.items) { if (n.active) { n.life -= dt; n.y -= 38 * dt; if (n.life <= 0) n.active = false; } }
     for (const beam of this.beams.items) { if (beam.active) { beam.life -= dt; if (beam.life <= 0) beam.active = false; } }
   }
+}
+
+export type GameCheckpoint = ReturnType<Game['checkpoint']>;
+/** Reject damaged/incompatible local saves before touching pooled simulation state. */
+export function validCheckpoint(value: unknown): value is GameCheckpoint {
+  if (!value || typeof value !== 'object') return false;
+  const s = value as GameCheckpoint;
+  const finite = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 1e9;
+  const numeric = (v: unknown, keys: readonly string[]) => !!v && typeof v === 'object' && keys.every(key => finite((v as Record<string, unknown>)[key]));
+  const pool = (items: unknown, limit: number, keys: readonly string[]) => Array.isArray(items) && items.length <= limit && items.every(item =>
+    item && typeof item === 'object' && item.active === true && keys.every(key => typeof item[key] === 'number' && Number.isFinite(item[key]) && Math.abs(item[key]) <= 1e9) &&
+    Object.values(item).every(v => typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 1e9)));
+  if (![1, 4, 7].includes(s.wave) || !numeric(s.values, CHECKPOINT_VALUES) || s.values.coreHp <= 0 || s.values.coreHp > s.values.coreMax ||
+    !Number.isInteger(s.values.expansionStage) || s.values.expansionStage > 2 || typeof s.shieldUsed !== 'boolean' || !numeric(s.player, ['x','y'])) return false;
+  if (!Array.isArray(s.pads) || s.pads.length !== PAD_DEFINITIONS.length || s.pads.some(p =>
+    !numeric(p, ['level','paid','shots','cooldown','disabled']) || !Number.isInteger(p.level) || p.level > B.economy.maxLevel)) return false;
+  if (!Array.isArray(s.drills) || s.drills.length !== 2 || !s.drills.every(n => finite(n) && n <= B.expansion.drillCapacity)) return false;
+  if (!Array.isArray(s.stacks) || s.stacks.length !== CARDS.length || s.stacks.some((n,i) => !Number.isInteger(n) || n < 0 || n > Math.min(65535, CARDS[i].maxStacks))) return false;
+  const defaults = createRunModifiers();
+  if (!s.modifiers || Object.keys(defaults).some(key => key === 'iceExplosion' ? typeof s.modifiers.iceExplosion !== 'boolean' : !finite(s.modifiers[key as keyof typeof defaults]))) return false;
+  return pool(s.scraps, B.scrap.capacity, ['x','y','vx','vy','age','value','grade','speed','magnetAge','claimedBy','generation']) &&
+    pool(s.drones, B.drone.capacityPerKind * 2, ['x','y','target','targetGeneration','cargo','pieces','phase']) && s.drones.every(d => typeof d.repair === 'boolean') &&
+    pool(s.fields, B.evolution.fieldCapacity, ['x','y','endX','endY','radius','life','tick','damage']) && s.fields.every(f => typeof f.cryo === 'boolean');
 }

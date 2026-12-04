@@ -16,9 +16,13 @@ try {
   const address = server.httpServer.address();
   const base = `http://127.0.0.1:${address.port}`;
   browser = await chromium.launch();
-  for (const [name, width, height] of [['iphone-portrait', 390, 844], ['iphone-small-portrait', 375, 667], ['ipad-portrait', 768, 1024]]) {
+  for (const [name, width, height] of [['iphone-portrait', 390, 844], ['iphone-small-portrait', 375, 667], ['iphone-se', 320, 568], ['ipad-portrait', 768, 1024]]) {
     const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
     try {
+      await context.addInitScript(() => localStorage.setItem('volt-language','en'));
+      if (name === 'iphone-se') await context.addInitScript(() => {
+        if (!localStorage.getItem('volt-campaign-v1')) localStorage.setItem('volt-campaign-v1', JSON.stringify({ version: 1, unlocked: 0, selected: 0, best: [0,0,0,0,0,0], checkpoint: null, nextScrapBoost: true }));
+      });
       const page = await context.newPage();
       page.on('pageerror', error => errors.push(`${name}: ${error.message}`));
       page.on('response', response => { if (response.status() >= 400) errors.push(`${name}: ${response.status()} ${response.url()}`); });
@@ -32,13 +36,23 @@ try {
       });
       // Production query strings must not enable frozen scenes, cheats or mock ads.
       await page.goto(`${base}/?qa=juice&qaScene=cards`);
+      await page.waitForFunction(() => document.body.dataset.screen === 'home');
+      assert.equal(await page.evaluate(() => typeof window.__campaignQa), 'undefined');
+      await page.screenshot({ path: path.join(output, `${name}-home.png`) });
+      await page.locator('#home-start').tap();
       await page.waitForFunction(() => document.querySelector('#time').textContent !== '00:00');
       assert.equal(await page.locator('#draft').isVisible(), false);
       assert.equal(await page.locator('.boosters').isVisible(), false);
-      assert.equal(await page.locator('.draft-actions').isVisible(), false);
+      assert.equal(await page.locator('#draft').isVisible(), false);
       assert.equal(await page.locator('.build-tag').isVisible(), false);
       assert.equal(await page.locator('#game').getAttribute('data-qa-ready'), null);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+      await page.screenshot({ path: path.join(output, `${name}-combat.png`) });
+      if (name === 'iphone-se') {
+        assert.match(await page.locator('#stage-progress').textContent(), /SCRAP ×2/);
+        const boxes = await page.locator('#stage-progress,#core-health,#wallet,#bots').evaluateAll(es => es.map(e => e.getBoundingClientRect().toJSON()));
+        for (let i=0;i<boxes.length;i++) for(let j=i+1;j<boxes.length;j++) { const a=boxes[i],b=boxes[j]; assert.equal(a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom,false,'Small iOS HUD text must not overlap'); }
+      }
 
       // Real browser touch events (no shipping debug hooks) exercise pointer capture/cancel.
       const cdp = await context.newCDPSession(page);
@@ -71,6 +85,8 @@ try {
       await page.locator('#resume').tap();
       assert.equal(await page.locator('#overlay').isVisible(), false);
       await page.reload();
+      await page.waitForFunction(() => document.body.dataset.screen === 'home');
+      await page.locator('#home-start').tap();
       await page.waitForFunction(() => document.querySelector('#mute').getAttribute('aria-pressed') === 'true');
       await page.keyboard.press('Backquote');
       assert.equal(await page.getByText('BALANCE LAB', { exact: true }).count(), 0);
@@ -79,12 +95,13 @@ try {
         // Reach a real draft in the release bundle, without cheats or simulation hooks.
         await page.waitForFunction(() => !document.querySelector('#draft').hidden, undefined, { timeout: 60_000 });
         assert.equal(await page.locator('#card-grid button').count(), 3);
-        assert.equal(await page.locator('.draft-actions').isVisible(), false);
+        assert.equal(await page.locator('.draft-actions').isVisible(), true);
+        assert.equal(await page.locator('#take-all').isVisible(), false);
         await page.locator('.card-art').evaluateAll(images => Promise.all(images.map(image => image.decode())));
         await page.screenshot({ path: path.join(output, 'iphone-natural-draft.png'), animations: 'disabled' });
         await page.locator('#card-grid button').first().tap();
         await page.waitForFunction(() => document.querySelector('#draft').hidden);
-        assert.match(await page.locator('#wave').textContent(), /WAVE 02/);
+        assert.match(await page.locator('#wave').textContent(), /Wave 02/);
         naturalDraftSelected = true;
       }
       results.push({ name, viewport: { width, height }, touchCancel: true, pauseFreezesTime: true, manualResumeAfterBlur: true,

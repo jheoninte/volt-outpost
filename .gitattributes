@@ -1,0 +1,4 @@
+# Preserve upstream license texts verbatim across Windows and macOS checkouts.
+licenses/fonts/*.txt -text whitespace=-blank-at-eol
+public/fonts/LICENSES.txt -text whitespace=-blank-at-eol
+public/licenses/*.txt -text whitespace=-blank-at-eol

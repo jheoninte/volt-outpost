@@ -1,8 +1,10 @@
+import { t } from '../i18n/index';
+import { FONT_INFO } from '../core/typography';
 import type { Game } from '../systems/game';
 import { BALANCE as B } from '../config/balance';
 
 const COLORS = ['#edb798','#e9ce84','#ff9679'];
-const LABELS = ['ELITE','DRILL','BOSS'];
+const LABELS = ['elite','drill','boss'];
 /** Eight angular bins merge crowds without allocating per-frame marker objects. */
 export class EdgeIndicators {
   private readonly counts = new Uint16Array(8);
@@ -37,8 +39,8 @@ export class EdgeIndicators {
       ctx.save();ctx.translate(x,y);ctx.fillStyle='#0a151df2';ctx.beginPath();ctx.arc(0,0,20,0,Math.PI*2);ctx.fill();
       ctx.rotate(Math.atan2(dy,dx));ctx.strokeStyle=COLORS[kind];ctx.lineWidth=2;
       ctx.beginPath();ctx.moveTo(-5,-6);ctx.lineTo(3,0);ctx.lineTo(-5,6);ctx.moveTo(2,-6);ctx.lineTo(10,0);ctx.lineTo(2,6);ctx.stroke();
-      ctx.rotate(-Math.atan2(dy,dx));ctx.font='bold 13px Segoe UI,sans-serif';ctx.textAlign='center';ctx.fillStyle=COLORS[kind];
-      ctx.fillText(LABELS[kind],0,35);if(this.counts[i]>1)ctx.fillText(String(this.counts[i]),0,-25);ctx.restore();
+      ctx.rotate(-Math.atan2(dy,dx));ctx.font=`600 13px ${FONT_INFO}`;ctx.textAlign='center';ctx.fillStyle=COLORS[kind];
+      ctx.fillText(t(LABELS[kind]),0,35,100);if(this.counts[i]>1)ctx.fillText(String(this.counts[i]),0,-25);ctx.restore();
     }
   }
 }

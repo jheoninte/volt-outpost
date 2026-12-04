@@ -706,8 +706,8 @@ test('BGM loading during system mute stays silent; one missing track falls back 
 });
 
 test('every UI selector exists and reward actions are disabled until SDK initialization', () => {
-  const main = fs.readFileSync('src/main.ts', 'utf8'), html = fs.readFileSync('index.html', 'utf8');
-  for (const match of main.matchAll(/querySelector[^\n]*?\('#([^']+)'\)/g)) assert.ok(html.includes(`id="${match[1]}"`), match[1]);
+  const main = fs.readFileSync('src/main.ts', 'utf8'), html = fs.readFileSync('index.html', 'utf8') + fs.readFileSync('src/ui/campaignShell.ts', 'utf8');
+  for (const match of main.matchAll(/querySelector[^\n]*?\('#([^']+)'\)/g)) assert.ok(html.includes(`id="${match[1].split(/[^\w-]/)[0]}"`), match[1]);
   assert.match(html, /id="take-all" disabled/); assert.match(html, /id="reroll" disabled/);
 });
 

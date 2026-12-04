@@ -1,3 +1,5 @@
+import { t } from '../i18n/index';
+import { FONT_EMPHASIS } from '../core/typography';
 import { BALANCE as B } from '../config/balance';
 import type { Game } from '../systems/game';
 import { surface, type Surface } from './background';
@@ -54,10 +56,10 @@ export function drawCraftGround(c: CanvasRenderingContext2D,game: Game,scale: nu
     c.beginPath();c.moveTo(h.x,h.y);c.lineTo(h.endX,h.endY);c.stroke();
     c.globalAlpha=Math.min(.5,h.life/2.5);c.strokeStyle='#F43F5E';c.lineWidth=1;c.stroke();
   }
-  c.textAlign='center';c.font=`900 ${Math.max(10,11/scale)}px Impact,Consolas,monospace`;
+  c.textAlign='center';c.font=`900 ${Math.max(10,11/scale)}px ${FONT_EMPHASIS}`;
   for(const stamp of game.craft.stamps.items)if(stamp.active){
     c.save();c.translate(stamp.x,stamp.y);c.scale(1,.68);c.globalAlpha=Math.min(.8,stamp.life/.2);
-    c.fillStyle=stamp.kind?'#eabf76':'#f0c16a';const text=stamp.kind?'x5 KILL':'OVERCHARGE!';c.fillText(text,0,0);
+    c.fillStyle=stamp.kind?'#eabf76':'#f0c16a';const text=t(stamp.kind?'multi':'overcharge');c.fillText(text,0,0);
     // Stencil cuts use the floor hue instead of adding another luminous HUD element.
     c.globalAlpha*=.8;c.fillStyle='#222a30';c.fillRect(-45,-9,90,1);c.fillRect(-45,-3,90,1);c.restore();
   }
@@ -90,6 +92,6 @@ export function drawCraftBanner(c: CanvasRenderingContext2D,game: Game,width: nu
     c.fillStyle='#414c55';c.fillRect(side<0?-w/2:0,0,w/2,h);c.fillStyle='#8d9a9e';c.fillRect(side<0?-w/2:0,0,w/2,1);
     c.fillStyle=game.craft.bannerBoss?'#de7752':'#b79b59';c.fillRect(side<0?-w/2:w/2-5,0,5,h);c.restore();
   }
-  if(travel<10){c.font='900 18px Impact,Consolas,monospace';c.textAlign='center';c.fillStyle='#efe5c6';c.fillText(game.craft.bannerBoss?'WARNING / HEAVY CONTACT':`WAVE ${String(game.craft.bannerWave).padStart(2,'0')} / DEFEND`,0,27);}
+  if(travel<10){c.font=`650 18px ${FONT_EMPHASIS}`;c.textAlign='center';c.fillStyle='#efe5c6';c.fillText(game.craft.bannerBoss?t('warning'):`${t('wave')} ${String(game.craft.bannerWave).padStart(2,'0')} / ${t('defend')}`,0,27,440);}
   c.restore();
 }

@@ -4,6 +4,8 @@
 
 Visual phrase: **a working armored outpost, lit by its reactor and its weapons**.
 
+Typography update: the latest 19-language request selects Inter and region-specific Noto Sans (KR/JP/SC/TC, with Thai/Devanagari support). Heading/Info/Numeric/Emphasis roles remain centralized in `src/typography.css` and `src/core/typography.ts`. Keep phone descriptions at 13px, tabular HUD digits and short shadows; reserve strokes for combat numbers. The globe control opens a native modal with persistent runtime language selection. See `TYPOGRAPHY_DECISION.md` and `docs/localization.md`.
+
 Concept-derived tags: machined bulkheads, glass power instruments, incandescent impacts.
 
 ## Composition and palette roles

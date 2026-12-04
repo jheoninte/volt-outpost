@@ -2,12 +2,17 @@
   "name": "volt-outpost",
   "version": "0.1.0",
   "private": true,
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "overrides": {
-    "@capacitor/cli": { "tar": "^8.1.0" }
+    "@capacitor/cli": {
+      "tar": "^8.1.0"
+    }
   },
   "type": "module",
   "scripts": {
+    "postinstall": "node scripts/patch-admob.mjs",
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
     "build:poki": "tsc --noEmit && vite build --mode poki --outDir dist-poki",
@@ -24,7 +29,17 @@
     "qa:visual": "node scripts/capture-visuals.mjs",
     "qa:foundry": "node scripts/qa-foundry.mjs",
     "qa:portrait": "node scripts/qa-portrait.mjs",
+    "qa:typography": "node scripts/qa-typography.mjs",
+    "qa:font-packs": "node scripts/check-font-packs.mjs",
+    "qa:localization": "node scripts/qa-localization.mjs",
     "qa:strategy": "node scripts/qa-strategy.mjs",
+    "qa:campaign": "node scripts/qa-campaign.mjs",
+    "qa:lifecycle": "node scripts/qa-lifecycle.mjs",
+    "qa:commerce": "node scripts/qa-commerce.mjs",
+    "qa:commercial:screens": "node scripts/qa-commercial-screens.mjs",
+    "qa:campaign:release": "node scripts/qa-campaign-release.mjs",
+    "qa:combat": "npm test && node scripts/combat-balance.mjs && node scripts/combat-decisions.mjs",
+    "qa:combat:browser": "node scripts/qa-combat-polish.mjs",
     "qa:micro": "node scripts/qa-micro.mjs",
     "qa:audio": "node scripts/qa-audio.mjs",
     "qa:visual:install": "node scripts/capture-visuals.mjs --install",
@@ -38,10 +53,12 @@
     "vite": "^6.1.0"
   },
   "dependencies": {
+    "@capacitor-community/admob": "8.0.1",
     "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.6.3",
     "@capacitor/haptics": "^8.0.2",
     "@capacitor/ios": "^8.6.3",
-    "@capacitor/status-bar": "^8.0.4"
+    "@capacitor/status-bar": "^8.0.4",
+    "@capgo/native-purchases": "8.11.2"
   }
 }

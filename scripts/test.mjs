@@ -24,3 +24,8 @@ await compile('src');
 await compile('tests');
 await fs.writeFile(path.join(output, 'package.json'), '{"type":"module"}');
 await import(pathToFileURL(path.join(output, 'tests', 'game.test.js')).href);
+
+await import(pathToFileURL(path.join(output, 'tests', 'i18n.test.js')).href);
+await import(pathToFileURL(path.join(output, 'tests', 'campaign.test.js')).href);
+await import(pathToFileURL(path.join(output, 'tests', 'combatPolish.test.js')).href);
+await import(pathToFileURL(path.join(output, 'tests', 'commerce.test.js')).href);

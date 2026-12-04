@@ -4,7 +4,9 @@ Poki를 목표로 개발하는 Vite + TypeScript + Canvas 기지 방어 타이�
 
 **공개 플레이:** [jheoninte.github.io/volt-outpost](https://jheoninte.github.io/volt-outpost/)
 
-**iOS 콘솔 등록:** VOLT OUTPOST / `com.interest.voltoutpost`로 앱·IAP·AdMob·Firebase/Analytics를 준비했습니다. 식별자·현재 연결 범위·Mac 작업은 [콘솔 인계 기록](docs/ios-console-handoff.md)에 있습니다. 실제 광고·구매·분석 SDK 구현은 Mac에서 이어갑니다.
+**최신 Mac 인계(2026-12-04):** `codex/ios-app` 브랜치에 타이틀·홈·3구간 캠페인, 19개 언어 전투/폰트, 저장 복구, iOS 광고·광고 제거 구매/복원을 포함했습니다. 광고는 Google 테스트 단위가 기본이며, 새 SDK의 Xcode 컴파일·실기기 광고·Apple Sandbox 구매 검증은 Mac에서 진행합니다. Firebase 분석은 미연결입니다. [최신 Mac 빌드 안내](docs/mac-build-handoff.md), [수익화 구현/검증 범위](docs/native-monetization.md)를 먼저 확인하세요.
+
+**앱 아이콘:** 첨부 ZIP의 iOS PNG 16개와 현재 Xcode 아이콘이 바이트 단위로 일치함을 확인했습니다. 1024×1024 원본을 포함하며 Debug/Release 모두 `AppIcon`을 사용합니다. [원본 대조 기록](docs/ios-app-icon-provenance.json)을 패키지 검사에서도 확인합니다.
 
 **iOS 앱 준비:** `codex/ios-app` 브랜치에 Xcode 프로젝트·앱 아이콘·음악과 네이티브 진동을 포함했습니다. Mac에서 `npm ci` → `npm run ios:sync` → `npm run ios:open`으로 이어집니다. `npm run qa:ios`로 테스트·앱 리소스 동기화·패키지·모바일 브라우저를 함께 검사합니다(최초 `npm run qa:visual:install`). [iOS 실행 및 TestFlight/App Store 제출 안내](docs/ios-release.md)를 참고하세요. Apple 서명·실기기 검증·스토어 제출은 별도 단계입니다.
 
@@ -17,7 +19,7 @@ Poki를 목표로 개발하는 Vite + TypeScript + Canvas 기지 방어 타이�
 ```sh
 npm install
 npm run dev          # http://127.0.0.1:5173/ · 명시적 DEV MOCK 광고
-npm test             # 자동 검사 104개
+npm test             # 자동 검사 132개
 npm run qa:visual    # 개발 서버의 데스크톱/모바일 20종 결정적 캡처
 npm run qa:micro     # 카드 전환/일시정지 + 움직이는 보스/부하 장면 검사
 npm run qa:audio     # 실제 MP3 디코딩/믹서/필터/음소거 브라우저 검사
@@ -28,7 +30,7 @@ npm run build:poki   # dist-poki/ · Poki SDK 로더 포함, 실제 호스트 �
 npm run build:pages  # dist-pages/ · GitHub Pages 경로, 일반 공개 플레이용
 ```
 
-현재 빌드는 제공 음악 포함 압축 전 약 2.85MB입니다. 준비된 `release/VOLT-OUTPOST-poki.zip`은 Inspector 검토용 로컬 패키지이며 업로드/심사 통과를 의미하지 않습니다. BGM 두 곡은 패키지의 로컬 MP3 파일이며, 효과음은 절차적으로 생성합니다. 원격 에셋·폰트·음악 호스팅 의존성은 없습니다. Poki 빌드는 공식 SDK를 외부에서 로드합니다.
+현재 iOS 웹 자산은 제공 음악·타이틀·로컬 폰트를 포함해 압축 전 약 3.51MB이며 기존 3MB 목표를 초과합니다. 네이티브 SDK와 최종 IPA 크기는 별도입니다. `release/`의 로컬 패키지는 GitHub에 포함하지 않으며, Mac에서 소스로 재생성합니다. BGM 두 곡은 로컬 MP3이고 효과음은 절차적으로 생성합니다. Poki 빌드는 공식 SDK를 외부에서 로드하며, iOS 네이티브 광고·결제는 별도 플러그인을 사용합니다.
 
 ## 플레이
 

@@ -50,6 +50,7 @@ try {
   for (const [name, scene, width, height] of process.argv.includes('--stress-only') ? [] : requestedScene?shots.filter(shot=>shot[1]===requestedScene):process.argv.includes('--smoke')?shots.slice(0,9):process.argv.includes('--strategy-only')?shots.filter(shot=>['strategy','emp-start','emp-mid','emp-hit','split','push'].includes(shot[1])):shots) {
     const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, isMobile: width < 900, hasTouch: width < 900, reducedMotion: scene==='drop'?'no-preference':'reduce' });
     try {
+      await context.addInitScript(() => localStorage.setItem('volt-language','ko'));
       const page = await context.newPage();
       page.on('pageerror', err => errors.push(`${name}: ${err.message}`));
       page.on('console', msg => { if (msg.type() === 'error') errors.push(`${name}: ${msg.text()}`); });
@@ -94,6 +95,7 @@ try {
   if (process.argv.includes('--stress') || process.argv.includes('--stress-only')) {
     const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 2 });
     try {
+      await context.addInitScript(() => localStorage.setItem('volt-language','ko'));
       const page = await context.newPage();
       page.on('pageerror', err => errors.push(`stress: ${err.message}`));
       const url = new URL(base); url.search = '?qa=juice';

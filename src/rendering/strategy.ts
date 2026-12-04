@@ -35,6 +35,11 @@ export function drawEmpTelegraphs(ctx: CanvasRenderingContext2D, game: Game, sca
     ctx.strokeStyle='#e0b8ff';ctx.lineWidth=2/scale;ctx.beginPath();ctx.arc(pad.x,pad.y,42,-Math.PI/2,-Math.PI/2+Math.PI*2*progress);ctx.stroke();
     // Converging brackets identify the affected machine rather than the player's position.
     ctx.strokeRect(pad.x-31,pad.y-31,62,62);
+    if (game.campaignStage >= 0 && game.player.interceptTarget >= 0 && game.enemies.items[game.player.interceptTarget] === e) {
+      ctx.strokeStyle='#ffda88';ctx.lineWidth=2.5/scale;
+      ctx.beginPath();ctx.arc(e.x,e.y,27,0,Math.PI*2);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(e.x-34,e.y);ctx.lineTo(e.x-23,e.y);ctx.moveTo(e.x+23,e.y);ctx.lineTo(e.x+34,e.y);ctx.stroke();
+    }
   }
   ctx.restore();
 }
@@ -46,7 +51,7 @@ export function drawDisabledTurret(ctx: CanvasRenderingContext2D, time: number, 
   ctx.restore();
 }
 export function drawRushWarnings(ctx: CanvasRenderingContext2D, game: Game, width: number, height: number): void {
-  if(game.wave.phase!=='combat')return;
+  if(game.wave.phase!=='combat' && !(game.campaignStage >= 0 && game.wave.phase === 'countdown'))return;
   const portrait=width<height,landscape=height<500&&!portrait;
   const left=landscape?225:portrait?24:235,right=width-(landscape?205:portrait?24:215);
   const top=portrait?Math.min(258,height/2-45):100,bottom=height-(portrait?210:80);
